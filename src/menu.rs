@@ -98,9 +98,7 @@ pub unsafe fn draw(lp: isize) -> isize {
         text_at(
             d,
             title,
-            if heading { r.left + 14 } else { r.left + 32 },
-            mid,
-            right,
+            (if heading { r.left + 14 } else { r.left + 32 }, mid, right),
             if heading { 12 } else { 14 },
             if heading {
                 MUTED
@@ -112,7 +110,7 @@ pub unsafe fn draw(lp: isize) -> isize {
             DT_LEFT,
         );
         if !hint.is_empty() {
-            text_at(d, hint, right, mid, r.right - 15, 13, MUTED, DT_RIGHT)
+            text_at(d, hint, (right, mid, r.right - 15), 13, MUTED, DT_RIGHT)
         }
     });
     1

@@ -8,7 +8,8 @@ use std::{
     sync::OnceLock,
 };
 
-const URL:&str="https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20261210/mpv-dev-x86_64-20261210-git-afd386480c.7z";
+const URL: &str = "https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/\
+    20261210/mpv-dev-x86_64-20261210-git-afd386480c.7z";
 const SHA: &str = "9f7cb0c52e4e1297aa5ab2e33fe59273b81646a8d93b9361042d8d4c875d3af5";
 const DLL: &str = "libmpv-2.dll";
 
@@ -82,8 +83,7 @@ fn locate() -> io::Result<PathBuf> {
     if local.is_file() {
         return Ok(local);
     }
-    let root = PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or(io::ErrorKind::NotFound)?)
-        .join("OpenVideo");
+    let root = settings::directory()?;
     let cached = root.join("mpv-afd386480c").join(DLL);
     if cached.is_file() {
         return Ok(cached);

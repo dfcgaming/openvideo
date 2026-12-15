@@ -1,5 +1,6 @@
 param([ValidateRange(1,30)][int]$Rounds=6,[string]$Executable)
 $ErrorActionPreference='Stop'
+. "$PSScriptRoot/common.ps1"
 $root=Split-Path $PSScriptRoot
 if(!$Executable){$Executable="$root/OpenVideo/openvideo.exe"}
 $exe=(Resolve-Path $Executable).Path
@@ -9,9 +10,7 @@ function Measure-Startup($name,$round){
     if(Get-Process -Name 'Microsoft.Media.Player','openvideo' -ErrorAction SilentlyContinue){throw 'Close both players before benchmarking'}
     $watch=[Diagnostics.Stopwatch]::StartNew()
     if($name -eq 'OpenVideo'){
-        $start=[Diagnostics.ProcessStartInfo]::new($exe)
-        $start.UseShellExecute=$false
-        $start.ArgumentList.Add($clip)
+        $start = New-PlayerStartInfo $exe $clip
         $start.Environment['OPENVIDEO_BENCHMARK']='1'
         $p=[Diagnostics.Process]::Start($start)
     }else{

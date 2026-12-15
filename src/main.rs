@@ -14,10 +14,18 @@ use windows_sys::Win32::{
         WindowsAndMessaging::*,
     },
 };
-type Mp = *mut c_void;
+mod gpu;
+mod home;
+mod menu;
+mod motion;
+mod native;
 mod runtime;
 mod settings;
+use menu::popup;
 use runtime::*;
+
+type Mp = *mut c_void;
+
 #[repr(C)]
 struct Event {
     id: i32,
@@ -29,6 +37,9 @@ struct Event {
 struct Player {
     m: Mp,
     video: HWND,
+    window: HWND,
+    native: bool,
+    generation: usize,
     restore: RECT,
     full: bool,
     drag: bool,
@@ -49,7 +60,9 @@ struct Player {
     duration: f64,
     speed: f64,
 }
-thread_local! {static STATE:Cell<Player>=Cell::new(unsafe{std::mem::zeroed()});}
+thread_local! {
+    static STATE: Cell<Player> = const { Cell::new(unsafe { std::mem::zeroed() }) };
+}
 fn state() -> Player {
     STATE.get()
 }
@@ -86,16 +99,38 @@ fn cmd(args: &[&str]) {
         mpv_command_async(state().m, 0, a.as_ptr());
     }
 }
+const SUBTITLES: &[&str] = &["srt", "ass", "ssa", "vtt"];
+
+fn has_extension(path: &str, extensions: &[&str]) -> bool {
+    let ext = path.rsplit('.').next().unwrap_or_default();
+    extensions.iter().any(|e| ext.eq_ignore_ascii_case(e))
+}
+
+#[test]
+fn extension_matching() {
+    assert!(has_extension("Film.en.SrT", SUBTITLES));
+    assert!(!has_extension("Film.srt.bak", SUBTITLES));
+}
+
 fn load(path: &str, append: bool) {
-    if matches!(
-        path.rsplit('.')
-            .next()
-            .unwrap_or("")
-            .to_ascii_lowercase()
-            .as_str(),
-        "srt" | "ass" | "vtt" | "ssa"
-    ) {
+    load_item(path, append, true)
+}
+fn load_item(path: &str, append: bool, single: bool) {
+    if has_extension(path, SUBTITLES) {
+        if state().native {
+            native::subtitle(path);
+            return;
+        }
         cmd(&["sub-add", path, "select"]);
+        return;
+    }
+    if state().native {
+        native::stop(append);
+    }
+    if !append {
+        native::clear_pending();
+    }
+    if single && !append && native::try_open(path) {
         return;
     }
     update(|s| s.failed = false);
@@ -116,7 +151,12 @@ unsafe fn browse(h: HWND, append: bool, subtitles: bool) {
     o.lpstrFile = b.as_mut_ptr();
     o.nMaxFile = b.len() as u32;
     o.Flags = OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR | OFN_EXPLORER | OFN_ALLOWMULTISELECT;
-    let filter=w("Media and subtitles\0*.mp4;*.mkv;*.3gp;*.3g2;*.asf;*.divx;*.m2ts;*.mts;*.m2v;*.ogv;*.vob;*.f4v;*.mxf;*.rmvb;*.m3u;*.m3u8;*.pls;*.opus;*.aac;*.wma;*.ac3;*.dts;*.aiff;*.alac;*.ape;*.mka;*.ssa;*.webm;*.mov;*.avi;*.wmv;*.m4v;*.ts;*.mpg;*.mpeg;*.flv;*.wav;*.mp3;*.flac;*.ogg;*.m4a;*.srt;*.vtt;*.ass\0All files\0*.*\0");
+    let filter = w("Media and subtitles\0\
+        *.mp4;*.mkv;*.3gp;*.3g2;*.asf;*.divx;*.m2ts;*.mts;*.m2v;\
+        *.ogv;*.vob;*.f4v;*.mxf;*.rmvb;*.m3u;*.m3u8;*.pls;\
+        *.opus;*.aac;*.wma;*.ac3;*.dts;*.aiff;*.alac;*.ape;*.mka;\
+        *.ssa;*.webm;*.mov;*.avi;*.wmv;*.m4v;*.ts;*.mpg;*.mpeg;*.flv;*.wav;*.mp3;\
+        *.flac;*.ogg;*.m4a;*.srt;*.vtt;*.ass\0All files\0*.*\0");
     let sub_filter = w("Subtitles\0*.srt;*.vtt;*.ass;*.ssa\0");
     o.lpstrFilter = if subtitles {
         sub_filter.as_ptr()
@@ -133,7 +173,7 @@ unsafe fn browse(h: HWND, append: bool, subtitles: bool) {
             load(&paths[0], append)
         } else {
             for (i, name) in paths.iter().skip(1).enumerate() {
-                load(&format!("{}\\{}", paths[0], name), append || i > 0)
+                load_item(&format!("{}\\{}", paths[0], name), append || i > 0, false)
             }
         }
     }
@@ -156,6 +196,9 @@ unsafe fn layout(h: HWND) {
     let s = state();
     if s.video.is_null() {
         return;
+    }
+    if s.native {
+        native::resize(x, y - if s.hidden { 0 } else { 104 });
     }
     MoveWindow(
         s.video,
@@ -226,9 +269,16 @@ unsafe fn fill(d: HDC, x: i32, y: i32, width: i32, height: i32, color: u32) {
     DeleteObject(b);
 }
 unsafe fn label(d: HDC, s: &str, x: i32, y: i32, width: i32, font: i32, color: u32) {
-    text_at(d, s, x, y, x + width, font, color, DT_CENTER)
+    text_at(d, s, (x, y, x + width), font, color, DT_CENTER)
 }
-unsafe fn text_at(d: HDC, s: &str, x: i32, y: i32, right: i32, font: i32, color: u32, align: u32) {
+unsafe fn text_at(
+    d: HDC,
+    s: &str,
+    (x, y, right): (i32, i32, i32),
+    font: i32,
+    color: u32,
+    align: u32,
+) {
     let key = (font, s.starts_with('\u{e000}'));
     let f = FONTS.with(|fonts| {
         *fonts.borrow_mut().entry(key).or_insert_with(|| {
@@ -246,7 +296,7 @@ unsafe fn text_at(d: HDC, s: &str, x: i32, y: i32, right: i32, font: i32, color:
                 0,
                 5,
                 0,
-                w(if s.starts_with('\u{e000}') {
+                w(if key.1 {
                     "Segoe Fluent Icons"
                 } else {
                     "Segoe UI"
@@ -272,7 +322,9 @@ unsafe fn text_at(d: HDC, s: &str, x: i32, y: i32, right: i32, font: i32, color:
     );
     SelectObject(d, old);
 }
-thread_local! {static FONTS:std::cell::RefCell<std::collections::HashMap<(i32,bool),HFONT>>=Default::default();}
+thread_local! {
+    static FONTS: std::cell::RefCell<std::collections::HashMap<(i32, bool), HFONT>> = Default::default();
+}
 const INK: u32 = 0x242424;
 const BLUE: u32 = 0xb76700;
 const MPV_WAKE: u32 = WM_APP + 1;
@@ -349,11 +401,6 @@ fn repeat_mode() -> u8 {
         0
     }
 }
-mod gpu;
-mod home;
-mod menu;
-mod motion;
-use menu::popup;
 unsafe fn tracks(h: HWND) {
     let mut items = vec![
         (12, "Add subtitle…".into(), false),
@@ -539,7 +586,18 @@ unsafe fn paint(h: HWND) {
     DeleteDC(d);
     EndPaint(h, &ps);
 }
+unsafe fn media_info(h: HWND, info: &str) {
+    MessageBoxW(h, w(info).as_ptr(), w("Media information").as_ptr(), MB_OK);
+}
+
 unsafe fn action(h: HWND, id: u32) {
+    if state().native && native::handle(h, id) {
+        return;
+    }
+    if id == 70 {
+        native::toggle(h);
+        return;
+    }
     match id {
         1 => browse(h, false, false),
         2 => {
@@ -645,7 +703,7 @@ unsafe fn action(h: HWND, id: u32) {
             ]
             .map(|k| format!("{k}    {}", prop(k)))
             .join("\n");
-            MessageBoxW(h, w(&info).as_ptr(), w("Media information").as_ptr(), MB_OK);
+            media_info(h, &info);
         }
         28 => cmd(&["stop"]),
         10000..=99999 => {
@@ -665,6 +723,12 @@ unsafe fn action(h: HWND, id: u32) {
     }
 }
 unsafe fn seek(x: i32, width: i32, exact: bool) {
+    if state().native {
+        if exact {
+            native::seek_time(motion::fraction(x, width) * state().duration);
+        }
+        return;
+    }
     let p = motion::fraction(x, width) * 100.;
     cmd(&[
         "seek",
@@ -720,6 +784,10 @@ fn timeline(t: f64, len: f64, width: i32) -> (u64, i32) {
 }
 
 unsafe fn request_position() {
+    if state().native {
+        native::sample(state().window);
+        return;
+    }
     let s = state();
     if s.active
         && !s.waiting
@@ -730,46 +798,57 @@ unsafe fn request_position() {
 }
 unsafe fn tick(h: HWND, timer: bool) {
     let before = state();
+    if before.native && !timer {
+        // Drain notifications from the idle engine without overwriting Windows playback state.
+        while (*mpv_wait_event(before.m, 0.)).id != 0 {}
+        return;
+    }
     let mut changed = false;
     let mut reply = false;
-    loop {
-        let e = &*mpv_wait_event(before.m, 0.);
-        match e.id {
-            0 => break,
-            3 if e.user == POSITION => {
-                update(|s| s.waiting = false);
-                if e.error >= 0 {
-                    observed(e);
-                    reply = true;
+    if !before.native {
+        loop {
+            let e = &*mpv_wait_event(before.m, 0.);
+            match e.id {
+                0 => break,
+                3 if e.user == POSITION => {
+                    update(|s| s.waiting = false);
+                    if e.error >= 0 {
+                        observed(e);
+                        reply = true;
+                    }
                 }
+                22 => {
+                    observed(e);
+                    changed = true;
+                }
+                7 => {
+                    let failed = !e.data.is_null() && *e.data.cast::<i32>() == 4;
+                    update(|s| {
+                        s.failed = failed;
+                        if failed {
+                            native::clear_pending();
+                        }
+                        s.position = 0.;
+                        s.motion.reset();
+                    });
+                    changed = true;
+                }
+                8 => {
+                    update(|s| {
+                        s.failed = false;
+                        s.position = 0.;
+                        s.motion.reset();
+                    });
+                    SetWindowTextW(
+                        h,
+                        w(&format!("{}  —  OpenVideo", prop("filename"))).as_ptr(),
+                    );
+                    native::loaded(h);
+                    changed = true;
+                }
+                18 | 20 | 21 => changed = true,
+                _ => (),
             }
-            22 => {
-                observed(e);
-                changed = true;
-            }
-            7 => {
-                let failed = !e.data.is_null() && *e.data.cast::<i32>() == 4;
-                update(|s| {
-                    s.failed = failed;
-                    s.position = 0.;
-                    s.motion.reset();
-                });
-                changed = true;
-            }
-            8 => {
-                update(|s| {
-                    s.failed = false;
-                    s.position = 0.;
-                    s.motion.reset();
-                });
-                SetWindowTextW(
-                    h,
-                    w(&format!("{}  —  OpenVideo", prop("filename"))).as_ptr(),
-                );
-                changed = true;
-            }
-            18 | 20 | 21 => changed = true,
-            _ => (),
         }
     }
     let s = state();
@@ -780,12 +859,10 @@ unsafe fn tick(h: HWND, timer: bool) {
         return;
     }
     let playing = s.active && !s.paused && !s.eof;
-    if changed {
-        if s.active != (IsWindowVisible(s.video) != 0) {
-            ShowWindow(s.video, if s.active { SW_SHOWNA } else { SW_HIDE });
-            if !s.active {
-                SetWindowTextW(h, w("OpenVideo").as_ptr());
-            }
+    if changed && s.active != (IsWindowVisible(s.video) != 0) {
+        ShowWindow(s.video, if s.active { SW_SHOWNA } else { SW_HIDE });
+        if !s.active {
+            SetWindowTextW(h, w("OpenVideo").as_ptr());
         }
     }
     if timer {
@@ -964,13 +1041,19 @@ unsafe extern "system" fn window(h: HWND, msg: u32, wp: usize, lp: isize) -> isi
         }
         WM_DROPFILES => {
             let drop = wp as HDROP;
-            for i in 0..DragQueryFileW(drop, u32::MAX, null_mut(), 0) {
+            let count = DragQueryFileW(drop, u32::MAX, null_mut(), 0);
+            for i in 0..count {
                 let mut b = vec![0; 32768];
                 let n = DragQueryFileW(drop, i, b.as_mut_ptr(), 32768);
-                load(&String::from_utf16_lossy(&b[..n as usize]), i > 0)
+                load_item(
+                    &String::from_utf16_lossy(&b[..n as usize]),
+                    i > 0,
+                    count == 1,
+                )
             }
             DragFinish(drop);
         }
+        native::EVENT => native::event(h, wp, lp),
         WM_CLOSE => {
             KillTimer(h, 1);
             PostQuitMessage(0);
@@ -994,9 +1077,10 @@ fn main() {
         }
         let instance = GetModuleHandleW(null());
         let name = w("OpenVideo");
+        const ICON_ID: usize = 1;
         let class = WNDCLASSW {
             style: CS_DBLCLKS,
-            hIcon: LoadIconW(instance, 1 as *const u16),
+            hIcon: LoadIconW(instance, ICON_ID as *const u16),
             hInstance: instance,
             lpfnWndProc: Some(window),
             lpszClassName: name.as_ptr(),
@@ -1084,6 +1168,7 @@ fn main() {
         STATE.set(Player {
             m,
             video,
+            window: h,
             speed: 1.,
             ..std::mem::zeroed()
         });
@@ -1104,7 +1189,7 @@ fn main() {
         ShowWindow(h, SW_SHOW);
         settings::first_launch(h);
         for (i, path) in std::env::args().skip(1).enumerate() {
-            load(&path, i > 0)
+            load_item(&path, i > 0, std::env::args_os().len() == 2)
         }
         // Keep timed benchmark windows independent of foreground focus.
         if std::env::var_os("OPENVIDEO_STATS").is_some() {
@@ -1122,6 +1207,9 @@ fn main() {
             DispatchMessageW(&msg);
         }
         gpu::write_stats();
+        if state().native {
+            native::stop(false);
+        }
         mpv_terminate_destroy(m);
         DestroyWindow(h);
         FONTS.with(|fonts| {

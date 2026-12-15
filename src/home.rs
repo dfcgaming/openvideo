@@ -71,15 +71,20 @@ pub unsafe fn draw(d: HDC, width: i32, height: i32) {
             state().hover == 167,
         );
         label(d, "\u{e000}\u{e713}", width - 126, 28, 30, 16, BLUE);
-        text_at(d, "Settings", width - 94, 28, width - 26, 14, INK, DT_LEFT);
+        text_at(
+            d,
+            "Settings",
+            (width - 94, 28, width - 26),
+            14,
+            INK,
+            DT_LEFT,
+        );
         label(d, "\u{e000}\u{e80f}", 20, 28, 24, 16, BLUE);
-        text_at(d, "Home", 50, 28, width - 20, 15, INK, DT_LEFT);
+        text_at(d, "Home", (50, 28, width - 20), 15, INK, DT_LEFT);
         text_at(
             d,
             "Quick access",
-            24,
-            height - 132,
-            width - 20,
+            (24, height - 132, width - 20),
             15,
             INK,
             DT_LEFT,
@@ -90,9 +95,7 @@ pub unsafe fn draw(d: HDC, width: i32, height: i32) {
             text_at(
                 d,
                 name,
-                r.left + 16,
-                r.bottom - 22,
-                r.right - 8,
+                (r.left + 16, r.bottom - 22, r.right - 8),
                 14,
                 INK,
                 DT_LEFT,

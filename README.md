@@ -2,11 +2,13 @@
 
 # OpenVideo — a native Windows video player in Rust
 
-[**Download the Windows x64 installer**](https://github.com/dfcgaming/openvideo/releases/download/v0.2.0/OpenVideo-0.2.0-x64-Setup.exe) · [Portable ZIP](https://github.com/dfcgaming/openvideo/releases/download/v0.2.0/OpenVideo-0.2.0-x64.zip) · [Website](https://dfcgaming.github.io/openvideo/) · [Release notes and checksums](https://github.com/dfcgaming/openvideo/releases/tag/v0.2.0)
+[**Download the Windows x64 installer**](https://github.com/dfcgaming/openvideo/releases/download/v0.3.0/OpenVideo-0.3.0-x64-Setup.exe) · [Portable ZIP](https://github.com/dfcgaming/openvideo/releases/download/v0.3.0/OpenVideo-0.3.0-x64.zip) · [Website](https://dfcgaming.github.io/openvideo/) · [Release notes and checksums](https://github.com/dfcgaming/openvideo/releases/tag/v0.3.0)
 
 Play MP4, MKV, WebM and other local videos in a native Win32 window. OpenVideo uses [libmpv](https://github.com/mpv-player/mpv) for GPU decoding and rendering. Choose Direct3D 11 or Vulkan, adjust subtitle timing and switch to an always-on-top mini player with one key.
 
 [Controls](#keyboard-shortcuts) · [Build on Windows](#build-on-windows) · [Benchmarks](benchmarks/README.md) · [Roadmap](#roadmap)
+
+**New in v0.3.0** · For lower CPU use on local MP4 and M4V files, enable **Settings → Windows playback (MP4)** and reopen the video. The title ends in “OpenVideo · Windows” when active. Queues, matching subtitle files and advanced controls use libmpv. See the [playback comparison](benchmarks/README.md#experimental-windows-playback).
 
 ## Install on Windows 11 x64
 

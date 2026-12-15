@@ -30,6 +30,9 @@ impl Decode {
     }
 }
 pub fn active() -> String {
+    if state().native {
+        return "Windows".into();
+    }
     match prop("hwdec-current").as_str() {
         "" => "Idle".into(),
         "no" => "CPU".into(),
@@ -69,6 +72,10 @@ pub fn write_stats() {
     if let Some(path) = std::env::var_os("OPENVIDEO_STATS") {
         use std::io::Write;
         if let Ok(mut f) = std::fs::File::create_new(path) {
+            if state().native {
+                native::write_stats(&mut f);
+                return;
+            }
             for key in [
                 "gpu-api",
                 "hwdec",
@@ -102,18 +109,8 @@ impl Renderer {
             _ => Self::Auto,
         }
     }
-    fn file() -> std::io::Result<std::path::PathBuf> {
-        let dir = std::env::var_os("LOCALAPPDATA").ok_or(std::io::ErrorKind::NotFound)?;
-        Ok(std::path::PathBuf::from(dir)
-            .join("OpenVideo")
-            .join("renderer.txt"))
-    }
     fn saved() -> Self {
-        Self::parse(
-            &Self::file()
-                .and_then(std::fs::read_to_string)
-                .unwrap_or_default(),
-        )
+        Self::parse(&settings::read("renderer.txt"))
     }
     pub fn startup() -> Self {
         std::env::var("OPENVIDEO_RENDERER")
@@ -134,10 +131,8 @@ impl Renderer {
         }
     }
     pub fn save(self) -> std::io::Result<()> {
-        let path = Self::file()?;
-        std::fs::create_dir_all(path.parent().unwrap())?;
-        std::fs::write(
-            path,
+        settings::save(
+            "renderer.txt",
             match self {
                 Self::Auto => "auto",
                 Self::D3d => "d3d11",

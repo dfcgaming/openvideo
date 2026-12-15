@@ -1,5 +1,19 @@
 # OpenVideo vs Windows Media Player
 
+## Experimental Windows playback
+
+The Windows mode in the development build averaged **50% less process CPU time** than the default libmpv mode on this clip. Media Player still had the lowest mean. The short trials varied substantially, so individual wins are inconclusive.
+
+| Player | Round 1 | Round 2 | Round 3 | Mean CPU ms/s | Mean working set MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| OpenVideo (libmpv) | 80.77 | 80.92 | 69.24 | 76.98 | 154.4 |
+| OpenVideo (Windows) | 44.23 | 50.09 | 21.20 | 38.51 | 178.6 |
+| Windows Media Player | 55.94 | 3.85 | 25.06 | 28.28 | 243.7 |
+
+Run `./benchmarks/playback.ps1 -CompareNative -Rounds 3 -Seconds 8` after building. The script rotates the order, warms each player for five seconds and samples its process for eight seconds. The 45-second 1080p30 H.264 test pattern has silent AAC audio. CPU time excludes shared processes such as the desktop compositor and audio service. The harness checks the native window title but does not measure rendered frame counts, power or visual quality. Separate smoke tests confirmed an advancing Windows playback clock and a switch to libmpv near the same position.
+
+Media Player 11.2610.5.0 referenced MediaPlayerElement and loaded Media Foundation, Direct3D 11 and Microsoft's video decoder during playback. These observations informed an independent implementation using Windows.Media.Playback.MediaPlayer and a Windows composition surface. They do not establish which decoder ran on every frame or precisely how Microsoft configured it. OpenVideo keeps libmpv available for fallback, which adds memory overhead. Set `OPENVIDEO_ENGINE=windows` or `OPENVIDEO_ENGINE=mpv` to override the saved preference for a run.
+
 ## OpenVideo 0.2.0 vs Media Player
 
 The following measurements cover the 0.2.0 release on the same laptop as the original comparison below. The playback test used the release executable with the pinned libmpv build. The startup test used the extracted public ZIP with the runtime already cached. Both measurements exclude the download and first-run question.

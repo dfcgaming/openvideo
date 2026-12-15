@@ -1,5 +1,6 @@
 param([int]$Rounds=3,[int]$Seconds=4)
 $ErrorActionPreference='Stop'
+. "$PSScriptRoot/common.ps1"
 $root=Split-Path $PSScriptRoot
 $exe=Join-Path $root 'OpenVideo/openvideo.exe'
 $clip=Join-Path $root 'target/OpenVideo-Benchmark.mp4'
@@ -7,9 +8,7 @@ if(!(Test-Path $clip)){throw 'Generate the video with benchmarks/playback.ps1 fi
 if($Seconds -lt 1 -or $Seconds -gt 30 -or $Rounds -lt 1){throw 'Use 1–30 seconds and at least one round.'}
 function Measure-DecodeMode($round,$api,$mode){
     $stats=Join-Path $root "target/gpu-$([guid]::NewGuid()).txt"
-    $start=[Diagnostics.ProcessStartInfo]::new($exe)
-    $start.UseShellExecute=$false
-    $start.ArgumentList.Add($clip)
+    $start = New-PlayerStartInfo $exe $clip
     $start.Environment['OPENVIDEO_STATS']=$stats
     $start.Environment['OPENVIDEO_BENCH_SECONDS']=[string]$Seconds
     $start.Environment['OPENVIDEO_RENDERER']=$api
@@ -19,15 +18,7 @@ function Measure-DecodeMode($round,$api,$mode){
         Start-Sleep 4
         $p.Refresh()
         if($p.MainWindowTitle -notlike 'OpenVideo-Benchmark.mp4*'){throw 'Media failed to load'}
-        $cpu=$p.TotalProcessorTime
-        $clock=[Diagnostics.Stopwatch]::StartNew()
-        $memory=0
-        for($i=0;$i -lt $Seconds;$i++){
-            Start-Sleep 1
-            $p.Refresh()
-            $memory+=$p.WorkingSet64
-        }
-        $used=($p.TotalProcessorTime-$cpu).TotalMilliseconds/$clock.Elapsed.TotalSeconds
+        $usage = Measure-PlayerUsage $p $Seconds
     }finally{
         if(!$p.WaitForExit(9000)){throw "Timed benchmark window did not exit"}
     }
@@ -36,8 +27,8 @@ function Measure-DecodeMode($round,$api,$mode){
     [pscustomobject]@{
         Round=$round;Preference=$api;Mode=$mode;Decoder=$data['hwdec-current']
         Texture=$data['video-params/pixelformat'];ZeroCopyOption=$data['d3d11va-zero-copy']
-        CpuMsPerSecond=[math]::Round($used,2).ToString('F2',[cultureinfo]::InvariantCulture)
-        MeanWorkingSetMiB=($memory/$Seconds/1MB).ToString('F1',[cultureinfo]::InvariantCulture)
+        CpuMsPerSecond=[math]::Round($usage.CpuMsPerSecond,2).ToString('F2',[cultureinfo]::InvariantCulture)
+        MeanWorkingSetMiB=($usage.MeanWorkingSetMiB).ToString('F1',[cultureinfo]::InvariantCulture)
         RendererDrops=$data['frame-drop-count'];DecoderDrops=$data['decoder-frame-drop-count']
     }
 }
