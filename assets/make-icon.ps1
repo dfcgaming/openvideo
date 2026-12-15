@@ -1,0 +1,53 @@
+$ErrorActionPreference='Stop'
+Add-Type -AssemblyName System.Drawing
+$img=[Drawing.Bitmap]::new(1024,1024)
+$g=[Drawing.Graphics]::FromImage($img)
+$g.SmoothingMode='AntiAlias'
+$g.ScaleTransform(4,4)
+$shape=[Drawing.Drawing2D.GraphicsPath]::new()
+foreach($c in @(@(8,8,180),@(160,8,270),@(160,160,0),@(8,160,90))){
+ $shape.AddArc($c[0],$c[1],88,88,$c[2],90)
+}
+$shape.CloseFigure()
+$grad=[Drawing.Drawing2D.LinearGradientBrush]::new([Drawing.Rectangle]::new(0,0,256,256),[Drawing.ColorTranslator]::FromHtml('#263B50'),[Drawing.ColorTranslator]::FromHtml('#090E1B'),45)
+$g.FillPath($grad,$shape)
+$ring=[Drawing.Drawing2D.LinearGradientBrush]::new([Drawing.Rectangle]::new(38,38,180,180),[Drawing.ColorTranslator]::FromHtml('#8BFFD1'),[Drawing.ColorTranslator]::FromHtml('#20ACFF'),65)
+$pen=[Drawing.Pen]::new($ring,19)
+$pen.StartCap='Round'
+$pen.EndCap='Round'
+$g.DrawArc($pen,48,48,160,160,32,296)
+$play=[Drawing.Drawing2D.GraphicsPath]::new()
+$play.AddLine(105,92,105,164)
+$play.AddBezier(105,164,105,175,113,177,122,172)
+$play.AddLine(122,172,184,136)
+$play.AddBezier(184,136,191,132,191,124,184,120)
+$play.AddLine(184,120,122,84)
+$play.AddBezier(122,84,113,79,105,81,105,92)
+$g.FillPath([Drawing.Brushes]::White,$play)
+$g.Dispose()
+$sizes=16,20,24,32,40,48,64,96,128,256
+$buf=[IO.MemoryStream]::new()
+$writer=[IO.BinaryWriter]::new($buf)
+$writer.Write([int]65536)
+$writer.Write([uint16]$sizes.Count)
+$offset=6+16*$sizes.Count
+$frames=foreach($n in $sizes){
+ $frame=[Drawing.Bitmap]::new($n,$n)
+ $d=[Drawing.Graphics]::FromImage($frame)
+ $d.InterpolationMode='HighQualityBicubic'
+ $d.PixelOffsetMode='HighQuality'
+ $d.DrawImage($img,0,0,$n,$n)
+ $d.Dispose()
+ $stream=[IO.MemoryStream]::new()
+ $frame.Save($stream,[Drawing.Imaging.ImageFormat]::Png)
+ $writer.Write([int](257*($n%256)))
+ $writer.Write([int]2097153)
+ $writer.Write([int]$stream.Length)
+ $writer.Write([int]$offset)
+ $offset+=$stream.Length
+ ,$stream.ToArray()
+ $frame.Dispose()
+}
+foreach($bytes in $frames){$writer.Write([byte[]]$bytes)}
+[IO.File]::WriteAllBytes("$PSScriptRoot\OpenVideo.ico",$buf.ToArray())
+$img.Dispose()
