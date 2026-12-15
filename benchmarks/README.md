@@ -1,5 +1,31 @@
 # OpenVideo vs Windows Media Player
 
+## Startup time
+
+How long does it take Windows to report a main window after opening a local MP4? In six warm launches per app, OpenVideo reached this milestone a median **396 ms earlier** on the test laptop.
+
+| Launch to main window | OpenVideo | Windows Media Player |
+| --- | ---: | ---: |
+| Median | 56.5 ms | 452.5 ms |
+| Fastest | 54 ms | 437 ms |
+| Slowest | 69 ms | 479 ms |
+
+[All 12 timings](startup-results.csv) · [PowerShell script](startup.ps1)
+
+The test uses the same machine and synthetic 1080p MP4 described below. Each app got one unmeasured warm-up. The script alternated which app went first, closed each process between trials and left the Windows file cache intact. These are fresh processes with warm caches. Cold launches after reboot may differ.
+
+Timing begins just before the file launch request. OpenVideo uses Process.Start and packaged Media Player uses ActivateForFile. The clock stops at the first nonzero MainWindowHandle after the launch call returns. The script requests 10 ms between checks. Scheduler delays and time spent in the different launch APIs are included. A window can be detected before its contents are drawn. **This test does not measure first frame, audio onset or responsiveness.**
+
+To reproduce, build the app and generate the clip using the [playback instructions](#reproduce). Close both players, then run the following in PowerShell 7 from the repository root.
+
+```powershell
+./benchmarks/startup.ps1 -Rounds 6
+```
+
+The script writes target/startup.csv. Round zero is the warm-up and is omitted from the CSV.
+
+## Playback resource use
+
 This test measures resource use during playback on one Windows machine. It cannot establish which player starts faster, delivers smoother frames or uses less battery.
 
 | Round | OpenVideo CPU ms/s | Media Player CPU ms/s | OpenVideo MiB | Media Player MiB |

@@ -77,6 +77,8 @@ To use OpenVideo by default, put the folder in a permanent location. In File Exp
 
 ## Performance
 
+**Startup time** · In six warm launches per app with the same local MP4, Windows reported the main window after a median **56.5 ms for OpenVideo** and **452.5 ms for Windows Media Player**. The first video frame can appear later. [Startup benchmark and raw timings](benchmarks/README.md#startup-time)
+
 OpenVideo requests playback position asynchronously. It redraws the timeline only when the displayed second or slider pixel changes during steady playback. Pausing stops regular updates. The player reuses fonts and skips position requests while minimized or when fullscreen controls are hidden.
 
 In three local 1080p playback runs, OpenVideo used a smaller median working set and more main-process CPU time than Windows Media Player.
@@ -86,6 +88,6 @@ In three local 1080p playback runs, OpenVideo used a smaller median working set 
 | Mean working set | 155.7 MiB | 246.1 MiB |
 | Process CPU time per second | 81.70 ms | 15.43 ms |
 
-The measurements cover each main process only. GPU work, helper processes, playback quality and startup time are outside the comparison.
+The playback measurements cover each main process only. GPU work, helper processes and playback quality are outside this comparison.
 
 See [benchmark methodology and raw measurements](benchmarks/README.md) to reproduce the comparison. If you report a playback problem, include the Windows build, container, codecs and hardware decoding mode from **Media information**. Omit private paths and filenames.
