@@ -54,6 +54,7 @@ struct Player {
     muted: bool,
     eof: bool,
     waiting: bool,
+    motion: motion::Motion,
     position: f64,
     duration: f64,
     speed: f64,
@@ -358,6 +359,7 @@ fn repeat_mode() -> u8 {
 mod gpu;
 mod home;
 mod menu;
+mod motion;
 use menu::popup;
 unsafe fn tracks(h: HWND) {
     let mut items = vec![
@@ -413,7 +415,7 @@ unsafe fn paint(h: HWND) {
     fill(d, 0, top, x, 104, 0xf3f3f3);
     fill(d, 0, top, x, 1, 0xe2e2e2);
     let s = state();
-    let t = s.position;
+    let t = s.motion.shown;
     let len = s.duration;
     let (_, pos) = timeline(t, len, x);
     label(d, &clock(t), 0, top + 22, 90, 14, INK);
@@ -645,7 +647,7 @@ unsafe fn action(h: HWND, id: u32) {
     }
 }
 unsafe fn seek(x: i32, width: i32, exact: bool) {
-    let p = ((x - 90) as f64 / (width - 180).max(1) as f64).clamp(0., 1.) * 100.;
+    let p = motion::fraction(x, width) * 100.;
     cmd(&[
         "seek",
         &p.to_string(),
@@ -732,6 +734,7 @@ unsafe fn tick(h: HWND, timer: bool) {
                 update(|s| {
                     s.failed = failed;
                     s.position = 0.;
+                    s.motion.reset();
                 });
                 changed = true;
             }
@@ -739,6 +742,7 @@ unsafe fn tick(h: HWND, timer: bool) {
                 update(|s| {
                     s.failed = false;
                     s.position = 0.;
+                    s.motion.reset();
                 });
                 SetWindowTextW(
                     h,
@@ -751,21 +755,10 @@ unsafe fn tick(h: HWND, timer: bool) {
         }
     }
     let s = state();
+    if reply {
+        motion::frame(h, true);
+    }
     if !changed && !timer {
-        if reply && !s.hidden && IsIconic(h) == 0 {
-            let (width, height) = size(h);
-            if timeline(before.position, s.duration, width)
-                != timeline(s.position, s.duration, width)
-            {
-                let strip = RECT {
-                    left: 0,
-                    top: height - 104,
-                    right: width,
-                    bottom: height - 62,
-                };
-                InvalidateRect(h, &strip, 0);
-            }
-        }
         return;
     }
     let playing = s.active && !s.paused && !s.eof;
@@ -798,6 +791,9 @@ unsafe fn tick(h: HWND, timer: bool) {
         update(|s| s.hidden = hidden);
         layout(h)
     }
+    if changed || hidden != s.hidden {
+        motion::refresh_timer(h);
+    }
     if !hidden && IsIconic(h) == 0 {
         request_position();
         if changed {
@@ -821,6 +817,7 @@ unsafe extern "system" fn window(h: HWND, msg: u32, wp: usize, lp: isize) -> isi
         }
         WM_SIZE => {
             layout(h);
+            motion::refresh_timer(h);
             if !s.m.is_null() && wp != SIZE_MINIMIZED as usize {
                 request_position();
             }
@@ -831,6 +828,11 @@ unsafe extern "system" fn window(h: HWND, msg: u32, wp: usize, lp: isize) -> isi
             KillTimer(h, 2);
             PostQuitMessage(0);
         }
+        WM_TIMER if wp == 4 => {
+            KillTimer(h, 4);
+            request_position();
+        }
+        WM_TIMER if wp == 3 => motion::frame(h, false),
         WM_TIMER => tick(h, true),
         MPV_WAKE => tick(h, false),
         WM_MOUSEMOVE => {
@@ -849,12 +851,15 @@ unsafe extern "system" fn window(h: HWND, msg: u32, wp: usize, lp: isize) -> isi
             }
             update(|s| s.ticks = 0);
             if s.drag {
-                update(|s| s.pending = Some(x))
+                update(|s| s.pending = Some(x));
+                motion::scrub(h, x, width);
             }
         }
         WM_LBUTTONUP => {
             if s.drag {
+                motion::scrub(h, x, size(h).0);
                 seek(x, size(h).0, true);
+                SetTimer(h, 4, 210, None);
                 ReleaseCapture();
                 update(|s| s.drag = false)
             }
@@ -864,8 +869,9 @@ unsafe extern "system" fn window(h: HWND, msg: u32, wp: usize, lp: isize) -> isi
                 s.drag = false;
                 s.pending = None
             });
+            motion::refresh_timer(h);
             tick(h, true);
-            if prop("pause") == "yes" {
+            if s.paused || s.eof {
                 KillTimer(h, 1);
             }
         }
@@ -880,9 +886,11 @@ unsafe extern "system" fn window(h: HWND, msg: u32, wp: usize, lp: isize) -> isi
             } else if y < height - 104 || s.hidden {
                 action(h, 5)
             } else if y < height - 62 {
-                if x >= 80 && x <= width - 80 {
+                if s.duration > 0. && x >= 80 && x <= width - 80 {
                     SetCapture(h);
                     update(|s| s.drag = true);
+                    motion::refresh_timer(h);
+                    motion::scrub(h, x, width);
                     SetTimer(h, 1, 100, None);
                     seek(x, width, false)
                 }
