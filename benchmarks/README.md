@@ -1,5 +1,7 @@
 # OpenVideo vs Windows Media Player
 
+These recorded comparisons use OpenVideo 0.1.0. Before repeating the tests on 0.2.0, complete the one-time playback engine download and close the app. The benchmark scripts suppress the default-app question.
+
 ## Startup time
 
 How long does it take Windows to report a main window after opening a local MP4? In six warm launches per app, OpenVideo reached this milestone a median **396 ms earlier** on the test laptop.

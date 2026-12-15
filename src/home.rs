@@ -33,6 +33,9 @@ pub fn hit(width: i32, height: i32, x: i32, y: i32) -> Option<u32> {
     if !expanded(width, height) {
         return None;
     }
+    if x >= width - 132 && x < width - 24 && (10..46).contains(&y) {
+        return Some(67);
+    }
     tiles(width, height)
         .find(|(r, ..)| x >= r.left && x < r.right && y >= r.top && y < r.bottom)
         .map(|(_, id, ..)| id)
@@ -57,6 +60,18 @@ pub unsafe fn draw(d: HDC, width: i32, height: i32) {
     };
     let mid = (top + bottom) / 2;
     if large {
+        card(
+            d,
+            RECT {
+                left: width - 132,
+                top: 10,
+                right: width - 24,
+                bottom: 46,
+            },
+            state().hover == 167,
+        );
+        label(d, "\u{e000}\u{e713}", width - 126, 28, 30, 16, BLUE);
+        text_at(d, "Settings", width - 94, 28, width - 26, 14, INK, DT_LEFT);
         label(d, "\u{e000}\u{e80f}", 20, 28, 24, 16, BLUE);
         text_at(d, "Home", 50, 28, width - 20, 15, INK, DT_LEFT);
         text_at(

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-label="OpenVideo. Native video playback for Windows. Version 0.2.0">
+<defs><linearGradient id="b" x2="1" y2="1"><stop stop-color="#081322"/><stop offset="1" stop-color="#10334b"/></linearGradient><linearGradient id="a"><stop stop-color="#66f7cb"/><stop offset="1" stop-color="#41bfff"/></linearGradient></defs>
+<rect width="1200" height="320" fill="url(#b)" rx="23"/>
+<g fill="none" stroke="url(#a)" stroke-width="1.5">
+<path opacity="0.12" d="M470 242 C720 255 750 -140 935 200 S1120 60 1290 -60"/>
+<path opacity="0.14" d="M470 245 C720 249 750 -130 935 197 S1120 66 1290 -55"/>
+<path opacity="0.16" d="M470 248 C720 243 750 -120 935 194 S1120 72 1290 -50"/>
+<path opacity="0.17" d="M470 251 C720 237 750 -110 935 191 S1120 78 1290 -45"/>
+<path opacity="0.19" d="M470 254 C720 231 750 -100 935 188 S1120 84 1290 -40"/>
+<path opacity="0.21" d="M470 257 C720 225 750 -90 935 185 S1120 90 1290 -35"/>
+<path opacity="0.23" d="M470 260 C720 219 750 -80 935 182 S1120 96 1290 -30"/>
+<path opacity="0.25" d="M470 263 C720 213 750 -70 935 179 S1120 102 1290 -25"/>
+<path opacity="0.26" d="M470 266 C720 207 750 -60 935 176 S1120 108 1290 -20"/>
+<path opacity="0.28" d="M470 269 C720 201 750 -50 935 173 S1120 114 1290 -15"/>
+<path opacity="0.30" d="M470 272 C720 195 750 -40 935 170 S1120 120 1290 -10"/>
+<path opacity="0.32" d="M470 275 C720 189 750 -30 935 167 S1120 126 1290 -5"/>
+<path opacity="0.34" d="M470 278 C720 183 750 -20 935 164 S1120 132 1290 0"/>
+<path opacity="0.35" d="M470 281 C720 177 750 -10 935 161 S1120 138 1290 5"/>
+<path opacity="0.37" d="M470 284 C720 171 750 0 935 158 S1120 144 1290 10"/>
+<path opacity="0.39" d="M470 287 C720 165 750 10 935 155 S1120 150 1290 15"/>
+<path opacity="0.41" d="M470 290 C720 159 750 20 935 152 S1120 156 1290 20"/>
+<path opacity="0.43" d="M470 293 C720 153 750 30 935 149 S1120 162 1290 25"/>
+<path opacity="0.44" d="M470 296 C720 147 750 40 935 146 S1120 168 1290 30"/>
+<path opacity="0.46" d="M470 299 C720 141 750 50 935 143 S1120 174 1290 35"/>
+<path opacity="0.48" d="M470 302 C720 135 750 60 935 140 S1120 180 1290 40"/>
+<path opacity="0.50" d="M470 305 C720 129 750 70 935 137 S1120 186 1290 45"/>
+<path opacity="0.52" d="M470 308 C720 123 750 80 935 134 S1120 192 1290 50"/>
+<path opacity="0.53" d="M470 311 C720 117 750 90 935 131 S1120 198 1290 55"/>
+<path opacity="0.55" d="M470 314 C720 111 750 100 935 128 S1120 204 1290 60"/>
+<path opacity="0.57" d="M470 317 C720 105 750 110 935 125 S1120 210 1290 65"/>
+<path opacity="0.59" d="M470 320 C720 99 750 120 935 122 S1120 216 1290 70"/>
+<path opacity="0.61" d="M470 323 C720 93 750 130 935 119 S1120 222 1290 75"/>
+<path opacity="0.62" d="M470 326 C720 87 750 140 935 116 S1120 228 1290 80"/>
+<path opacity="0.64" d="M470 329 C720 81 750 150 935 113 S1120 234 1290 85"/>
+<path opacity="0.66" d="M470 332 C720 75 750 160 935 110 S1120 240 1290 90"/>
+<path opacity="0.68" d="M470 335 C720 69 750 170 935 107 S1120 246 1290 95"/>
+<path opacity="0.70" d="M470 338 C720 63 750 180 935 104 S1120 252 1290 100"/>
+<path opacity="0.71" d="M470 341 C720 57 750 190 935 101 S1120 258 1290 105"/>
+<path opacity="0.73" d="M470 344 C720 51 750 200 935 98 S1120 264 1290 110"/>
+<path opacity="0.75" d="M470 347 C720 45 750 210 935 95 S1120 270 1290 115"/>
+<path opacity="0.77" d="M470 350 C720 39 750 220 935 92 S1120 276 1290 120"/>
+<path opacity="0.79" d="M470 353 C720 33 750 230 935 89 S1120 282 1290 125"/>
+<path opacity="0.80" d="M470 356 C720 27 750 240 935 86 S1120 288 1290 130"/>
+<path opacity="0.82" d="M470 359 C720 21 750 250 935 83 S1120 294 1290 135"/>
+<path opacity="0.84" d="M470 362 C720 15 750 260 935 80 S1120 300 1290 140"/>
+<path opacity="0.86" d="M470 365 C720 9 750 270 935 77 S1120 306 1290 145"/>
+</g>
+<g font-family="Segoe UI,Arial,sans-serif"><text x="66" y="82" font-size="17" font-weight="600" letter-spacing="3.5" fill="#70edcf">WINDOWS x64   /   V0.2.0</text>
+<text fill="#f3faff" x="60" y="182" font-size="94" font-weight="700" letter-spacing="-5">OpenVideo</text>
+<text fill="#c6d9e7" x="66" y="241" font-size="27">Native video playback in Rust</text></g>
+<circle cx="945" cy="158" r="95" fill="#0c1e30" stroke="url(#a)" stroke-width="12" stroke-dasharray="492 110" stroke-linecap="round" transform="rotate(32 945 158)"/>
+<path fill="white" d="M921 110 Q914 106 914 116 V200 Q914 211 924 205 L998 163 Q1007 158 998 153Z"/>
+</svg>

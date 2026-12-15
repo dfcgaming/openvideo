@@ -69,9 +69,37 @@ fn cadence(width: i32, len: f64, speed: f64) -> u32 {
         (500. / pixels_per_second).clamp(16., 60.) as u32
     }
 }
+fn poll_interval(full: bool, drag: bool, duration: f64, speed: f64, width: i32) -> u32 {
+    if full || drag || speed <= 0. || duration <= 0. {
+        return 100;
+    }
+    // Avoid polling ten times a second when the slider moves less than four pixels per second.
+    let pixels = (width - 180).max(1) as f64;
+    (500. * duration / (speed * pixels)).clamp(100., 250.) as u32
+}
+#[test]
+fn polling_tracks_display_density() {
+    assert_eq!(poll_interval(false, false, 7200., 1., 1034), 250);
+    assert_eq!(poll_interval(false, false, 45., 1., 1034), 100);
+    assert_eq!(poll_interval(true, false, 7200., 1., 1034), 100);
+    assert_eq!(poll_interval(false, true, 7200., 1., 1034), 100);
+}
 pub unsafe fn refresh_timer(h: HWND) {
     let s = state();
-    let interval = if s.active && !s.paused && !s.eof && !s.drag && !s.hidden && IsIconic(h) == 0 {
+    let visible = !s.hidden && IsIconic(h) == 0;
+    let playing = s.active && !s.paused && !s.eof;
+    // Hidden controls need neither a position poll nor an animation tick.
+    if visible && (playing || s.drag) {
+        SetTimer(
+            h,
+            1,
+            poll_interval(s.full, s.drag, s.duration, s.speed, size(h).0),
+            None,
+        );
+    } else {
+        KillTimer(h, 1);
+    }
+    let interval = if visible && playing && !s.drag {
         cadence(size(h).0, s.duration, s.speed)
     } else {
         0
@@ -110,9 +138,21 @@ pub unsafe fn frame(h: HWND, reply: bool) {
         m.advance(now, s.speed, s.duration);
     }
     update(|s| s.motion = m);
-    let width = size(h).0;
-    if timeline(s.motion.shown, s.duration, width) != timeline(m.shown, s.duration, width) {
+    let (width, height) = size(h);
+    let old = timeline(s.motion.shown, s.duration, width);
+    let new = timeline(m.shown, s.duration, width);
+    if old.0 != new.0 {
         redraw(h);
+    } else if old.1 != new.1 {
+        // Only the knob and the pixels it crossed changed. Windows coalesces
+        // damage when several timer messages precede a paint.
+        let dirty = RECT {
+            left: 83 + old.1.min(new.1),
+            top: height - 89,
+            right: 97 + old.1.max(new.1),
+            bottom: height - 75,
+        };
+        InvalidateRect(h, &dirty, 0);
     }
 }
 pub unsafe fn scrub(h: HWND, x: i32, width: i32) {

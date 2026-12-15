@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1050" height="370" viewBox="0 0 1050 370" role="img" aria-label="OpenVideo and Media Player median launch time, working set and CPU use. Lower is better.">
+<rect width="1050" height="370" rx="20" fill="#0c1d30"/>
+<g font-family="Segoe UI,Arial,sans-serif" fill="#eaf4ff">
+<text x="38" y="47" font-size="23" font-weight="600">Local 1080p benchmarks</text>
+<circle cx="568" cy="40" r="7" fill="#62e2bf"/><text x="586" y="46" font-size="17">OpenVideo</text><circle cx="739" cy="40" r="7" fill="#75b6ff"/><text x="757" y="46" font-size="17">Windows Media Player</text>
+<g transform="translate(38 82)" font-size="18"><text y="32">Window startup</text><rect x="201" width="79" height="19" rx="5" fill="#62e2bf"/><text x="295" y="16">56.5 ms</text><rect x="201" y="29" width="630" height="19" rx="5" fill="#75b6ff"/><text x="846" y="45">452.5 ms</text></g>
+<g transform="translate(38 165)" font-size="18"><text y="32">Working set</text><rect x="201" width="399" height="19" rx="5" fill="#62e2bf"/><text x="615" y="16">155.7 MiB</text><rect x="201" y="29" width="630" height="19" rx="5" fill="#75b6ff"/><text x="846" y="45">246.1 MiB</text></g>
+<g transform="translate(38 248)" font-size="18"><text y="32">CPU per second</text><rect x="201" width="630" height="19" rx="5" fill="#62e2bf"/><text x="846" y="16">81.70 ms</text><rect x="201" y="29" width="119" height="19" rx="5" fill="#75b6ff"/><text x="335" y="45">15.43 ms</text></g>
+<text x="38" y="347" font-size="15" fill="#a5bbd2">Medians on one PC · 6 warm launches · 3 playback runs per player · Independent scales · Lower is better</text>
+</g></svg>

@@ -15,19 +15,9 @@ use windows_sys::Win32::{
     },
 };
 type Mp = *mut c_void;
-extern "C" {
-    fn mpv_set_wakeup_callback(m: Mp, cb: unsafe extern "C" fn(Mp), ctx: Mp);
-    fn mpv_observe_property(m: Mp, id: u64, key: *const i8, format: i32) -> i32;
-    fn mpv_get_property_async(m: Mp, id: u64, key: *const i8, format: i32) -> i32;
-    fn mpv_create() -> Mp;
-    fn mpv_initialize(m: Mp) -> i32;
-    fn mpv_set_option_string(m: Mp, n: *const i8, v: *const i8) -> i32;
-    fn mpv_get_property_string(m: Mp, n: *const i8) -> *mut i8;
-    fn mpv_free(p: Mp);
-    fn mpv_command_async(m: Mp, id: u64, a: *const *const i8) -> i32;
-    fn mpv_terminate_destroy(m: Mp);
-    fn mpv_wait_event(m: Mp, t: f64) -> *const Event;
-}
+mod runtime;
+mod settings;
+use runtime::*;
 #[repr(C)]
 struct Event {
     id: i32,
@@ -341,6 +331,9 @@ fn buttons(x: i32) -> Vec<(i32, i32, u32)> {
         (x - 130, 40, 10),
         (x - 174, 42, 8),
     ]);
+    if x >= 850 {
+        b.push((x - 260, 40, 67));
+    }
     if x >= 770 {
         b.push((x - 218, 42, 19));
         b.push((136, 44, 21));
@@ -403,9 +396,19 @@ unsafe fn paint(h: HWND) {
     let idle = IsWindowVisible(state().video) == 0;
     let timeline_only = !idle && ps.rcPaint.top >= y - 104 && ps.rcPaint.bottom <= y - 62;
     let height = if idle { y } else { 104 };
+    let knob_only = timeline_only && ps.rcPaint.left >= 83 && ps.rcPaint.right <= x - 83;
+    let left = if knob_only { ps.rcPaint.left } else { 0 };
+    let width = if knob_only {
+        ps.rcPaint.right - left
+    } else {
+        x
+    };
     let d = CreateCompatibleDC(out);
     let buffer_height = if timeline_only { 42 } else { height };
-    let bmp = CreateCompatibleBitmap(out, x, buffer_height);
+    let bmp = CreateCompatibleBitmap(out, width, buffer_height);
+    if knob_only {
+        SetViewportOrgEx(d, -left, 0, null_mut());
+    }
     let prev = SelectObject(d, bmp);
     let top = height - 104;
     if idle {
@@ -418,8 +421,10 @@ unsafe fn paint(h: HWND) {
     let t = s.motion.shown;
     let len = s.duration;
     let (_, pos) = timeline(t, len, x);
-    label(d, &clock(t), 0, top + 22, 90, 14, INK);
-    label(d, &clock(len), x - 90, top + 22, 90, 14, INK);
+    if !knob_only {
+        label(d, &clock(t), 0, top + 22, 90, 14, INK);
+        label(d, &clock(len), x - 90, top + 22, 90, 14, INK);
+    }
     fill(d, 90, top + 20, x - 180, 4, 0xd4d4d4);
     fill(d, 90, top + 20, pos, 4, BLUE);
     let knob = CreateSolidBrush(BLUE);
@@ -454,6 +459,7 @@ unsafe fn paint(h: HWND) {
                     "\u{e000}\u{e767}"
                 }
             }
+            67 => "\u{e000}\u{e713}",
             9 => "•••",
             10 => {
                 if state().full {
@@ -517,7 +523,17 @@ unsafe fn paint(h: HWND) {
             );
         }
     }
-    BitBlt(out, 0, y - height, x, buffer_height, d, 0, 0, SRCCOPY);
+    BitBlt(
+        out,
+        left,
+        y - height,
+        width,
+        buffer_height,
+        d,
+        left,
+        0,
+        SRCCOPY,
+    );
     SelectObject(d, prev);
     DeleteObject(bmp);
     DeleteDC(d);
@@ -553,13 +569,15 @@ unsafe fn action(h: HWND, id: u32) {
         6 => cmd(&["seek", "30", "relative+exact"]),
         7 => cmd(&["playlist-next", "weak"]),
         8 => cmd(&["cycle", "mute"]),
+        67 => settings::menu(h),
+        68 => settings::choose(h),
         9 => menu::main_menu(h),
         31 => menu::settings(h),
         39 => gpu::choose(h),
         61 => gpu::Decode::Auto.select(),
         62 => gpu::Decode::Direct.select(),
         63 => gpu::Decode::Cpu.select(),
-        64..=66 => gpu::save_renderer(h, id),
+        64..=66 | 69 => gpu::save_renderer(h, id),
         32..=38 | 100..=219 => menu::adjust(h, id),
         10 => fullscreen(h),
         11 => browse(h, true, false),
@@ -763,11 +781,6 @@ unsafe fn tick(h: HWND, timer: bool) {
     }
     let playing = s.active && !s.paused && !s.eof;
     if changed {
-        if playing || s.drag {
-            SetTimer(h, 1, 100, None);
-        } else {
-            KillTimer(h, 1);
-        }
         if s.active != (IsWindowVisible(s.video) != 0) {
             ShowWindow(s.video, if s.active { SW_SHOWNA } else { SW_HIDE });
             if !s.active {
@@ -799,6 +812,18 @@ unsafe fn tick(h: HWND, timer: bool) {
         if changed {
             InvalidateRect(h, null(), 0);
         }
+    }
+}
+unsafe fn reveal_controls(h: HWND) {
+    let hidden = state().hidden;
+    update(|s| {
+        s.ticks = 0;
+        s.hidden = false;
+    });
+    if hidden {
+        layout(h);
+        motion::refresh_timer(h);
+        request_position();
     }
 }
 unsafe extern "system" fn window(h: HWND, msg: u32, wp: usize, lp: isize) -> isize {
@@ -837,8 +862,13 @@ unsafe extern "system" fn window(h: HWND, msg: u32, wp: usize, lp: isize) -> isi
         MPV_WAKE => tick(h, false),
         WM_MOUSEMOVE => {
             let (width, height) = size(h);
-            let hover = if IsWindowVisible(s.video) == 0 && y < height - 104 {
-                home::hit(width, height - 104, x, y).map_or(0, |id| 100 + id)
+            reveal_controls(h);
+            let hover = if y < height - 62 {
+                if !s.active && y < height - 104 {
+                    home::hit(width, height - 104, x, y).map_or(0, |id| 100 + id)
+                } else {
+                    0
+                }
             } else {
                 buttons(width)
                     .into_iter()
@@ -849,7 +879,6 @@ unsafe extern "system" fn window(h: HWND, msg: u32, wp: usize, lp: isize) -> isi
                 update(|s| s.hover = hover);
                 InvalidateRect(h, null(), 0);
             }
-            update(|s| s.ticks = 0);
             if s.drag {
                 update(|s| s.pending = Some(x));
                 motion::scrub(h, x, width);
@@ -871,9 +900,6 @@ unsafe extern "system" fn window(h: HWND, msg: u32, wp: usize, lp: isize) -> isi
             });
             motion::refresh_timer(h);
             tick(h, true);
-            if s.paused || s.eof {
-                KillTimer(h, 1);
-            }
         }
         WM_LBUTTONDBLCLK if IsWindowVisible(s.video) != 0 && y < size(h).1 - 104 => {
             action(h, 5);
@@ -891,7 +917,7 @@ unsafe extern "system" fn window(h: HWND, msg: u32, wp: usize, lp: isize) -> isi
                     update(|s| s.drag = true);
                     motion::refresh_timer(h);
                     motion::scrub(h, x, width);
-                    SetTimer(h, 1, 100, None);
+
                     seek(x, width, false)
                 }
             } else {
@@ -906,7 +932,7 @@ unsafe extern "system" fn window(h: HWND, msg: u32, wp: usize, lp: isize) -> isi
         WM_RBUTTONUP => action(h, 9),
         WM_MOUSEWHEEL => action(h, if (wp >> 16) as i16 > 0 { 15 } else { 16 }),
         WM_KEYDOWN => {
-            update(|s| s.ticks = 0);
+            reveal_controls(h);
             action(
                 h,
                 match wp {
@@ -957,6 +983,15 @@ unsafe extern "system" fn window(h: HWND, msg: u32, wp: usize, lp: isize) -> isi
 fn main() {
     unsafe {
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_SYSTEM_AWARE);
+        if let Err(e) = runtime::init() {
+            MessageBoxW(
+                null_mut(),
+                w(&e.to_string()).as_ptr(),
+                w("OpenVideo setup").as_ptr(),
+                MB_ICONERROR,
+            );
+            return;
+        }
         let instance = GetModuleHandleW(null());
         let name = w("OpenVideo");
         let class = WNDCLASSW {
@@ -1014,8 +1049,10 @@ fn main() {
             );
             return;
         }
+        let renderer = gpu::Renderer::startup();
         for (k, v) in [
-            ("gpu-api", gpu::Renderer::startup().api()),
+            ("gpu-api", renderer.api()),
+            ("vo", renderer.output()),
             ("wid", &*(video as usize).to_string()),
             ("keep-open", "yes"),
             ("idle", "yes"),
@@ -1023,6 +1060,8 @@ fn main() {
             ("volume-max", "100"),
             ("input-default-bindings", "no"),
             ("osc", "no"),
+            ("load-scripts", "no"),
+            ("ytdl", "no"),
             ("audio-display", "no"),
         ]
         .into_iter()
@@ -1061,11 +1100,12 @@ fn main() {
             mpv_observe_property(m, id, c(key).as_ptr(), format);
         }
         mpv_set_wakeup_callback(m, wake, h.cast());
+        layout(h);
+        ShowWindow(h, SW_SHOW);
+        settings::first_launch(h);
         for (i, path) in std::env::args().skip(1).enumerate() {
             load(&path, i > 0)
         }
-        layout(h);
-        ShowWindow(h, SW_SHOW);
         // Keep timed benchmark windows independent of foreground focus.
         if std::env::var_os("OPENVIDEO_STATS").is_some() {
             if let Some(secs) = std::env::var("OPENVIDEO_BENCH_SECONDS")
@@ -1151,6 +1191,7 @@ fn timeline_skips_unchanged_pixels() {
 #[test]
 #[ignore = "requires generated benchmark clip"]
 fn playback_events() {
+    runtime::init().unwrap();
     unsafe {
         let m = mpv_create();
         assert!(!m.is_null());

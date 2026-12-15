@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenVideo — native Windows video player for MP4, MKV and WebM</title>
+<meta name="description" content="Download OpenVideo for Windows x64. A free, open-source Rust video player with GPU decoding, Direct3D 11, Vulkan, subtitles and an always-on-top mini player.">
+<link rel="canonical" href="https://dfcgaming.github.io/openvideo/">
+<meta property="og:title" content="OpenVideo · Windows video player">
+<meta property="og:image" content="https://dfcgaming.github.io/openvideo/home.png">
+<link rel="icon" href="logo.png">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#08121f;color:#f2f8ff;font:17px/1.55 "Segoe UI",system-ui,sans-serif}
+main,header,footer{max-width:1180px;padding:0 32px;margin:auto}
+header,nav,footer,.actions,.brand{display:flex;align-items:center;gap:24px;flex-wrap:wrap}
+header,footer{justify-content:space-between;padding-block:24px}header{border-bottom:1px solid #253344}
+.brand{font-size:21px;font-weight:650;gap:10px;color:white}a{color:#86e9d8;text-underline-offset:5px}
+nav a,.brand,.button{text-decoration:none}nav a{font-size:15px;color:#c6d6e5}a:hover{text-decoration:underline}
+section{padding:68px 0;border-bottom:1px solid #263548}
+.hero{display:grid;grid-template-columns:1fr 1.14fr;gap:46px;align-items:center;padding:84px 0}
+h1,h2,h3,p{margin:0 0 18px}h1{font-size:clamp(54px,6.7vw,87px);line-height:1;letter-spacing:-.065em}
+h2{font-size:clamp(32px,4vw,48px);line-height:1.13;letter-spacing:-.04em}h3{font-size:20px;margin-top:12px}
+p,li{color:#b4c7d9;max-width:65ch}small,footer{color:#9db1c4;font-size:14px}
+.tag{color:#71e4c7;font:bold 13px/1.6 monospace;letter-spacing:.13em;text-transform:uppercase;margin-bottom:20px}
+.actions{margin:28px 0 16px;gap:18px}.button{background:#75edcd;color:#081d24;font-size:16px;font-weight:650;padding:13px 20px;border-radius:10px}
+.button:hover{background:#aeffe8;text-decoration:none}
+figure{margin:0}figure img,.chart{display:block;width:100%;border-radius:12px}figure{box-shadow:0 20px 85px #007aa529;border-radius:16px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:30px;margin:32px 0}
+article{border-top:2px solid #254a5d;padding-top:16px}
+kbd{font:15px monospace;border:1px solid #43637d;border-radius:6px;padding:4px 9px;color:#8cead8}
+.chart{margin:28px 0;max-width:1050px}footer{padding-bottom:48px}
+@media(max-width:850px){.hero,.grid{grid-template-columns:1fr}.hero,section{padding:42px 0}.grid{gap:15px}main,header,footer{padding-inline:20px}nav{gap:15px}nav a{font-size:14px}}
+</style></head>
+<body><header><a class="brand" href="./"><img src="logo.png" width="38" height="38" alt="">OpenVideo</a>
+<nav><a href="#controls">Controls</a><a href="#speed">Benchmarks</a><a href="https://github.com/dfcgaming/openvideo">GitHub ↗</a></nav></header>
+<main><section class="hero"><div>
+<div class="tag">Windows x64 &nbsp; / &nbsp; v0.2.0</div>
+<h1>OpenVideo</h1>
+<p>Drop in a movie, fine-tune your subtitles or keep a video above your work. A free Windows player built with Rust and libmpv.</p>
+<div class="actions"><a class="button" href="https://github.com/dfcgaming/openvideo/releases/download/v0.2.0/OpenVideo-0.2.0-x64-Setup.exe">↓ Download for Windows</a><a href="https://github.com/dfcgaming/openvideo/releases/download/v0.2.0/OpenVideo-0.2.0-x64.zip">Portable ZIP</a></div>
+<small>Unsigned build for Windows 11 x64. First launch downloads a verified 31 MB playback engine from GitHub. Later playback works offline. <a href="https://github.com/dfcgaming/openvideo/releases/tag/v0.2.0">Checksums and release notes</a></small>
+</div><figure><img src="home.png" alt="OpenVideo home screen with file drop area, quick access and playback controls" width="1034" height="641" style="height:auto"></figure></section>
+<section id="controls"><div class="tag">Keyboard shortcuts</div><h2>Make playback fit your screen.</h2>
+<div class="grid"><article><kbd>I</kbd><h3>Mini player</h3><p>Keep a video above your other windows. Press F for fullscreen or Esc to come back.</p></article>
+<article><kbd>G</kbd><h3>Playback settings</h3><p>Fix out-of-sync audio, resize subtitles and adjust brightness. Step through frames with the comma and period keys.</p></article>
+<article><kbd>H</kbd><h3>GPU settings</h3><p>Use automatic hardware decoding or try Direct3D 11 zero-copy. Prefer Vulkan? Choose it for the next launch.</p></article></div>
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="controls.png"><img src="timeline.gif" style="width:100%;border-radius:10px" alt="OpenVideo timeline during playback"></picture>
+<p>Choose <strong>Settings → Use as default video viewer</strong> to open Windows Default apps. You decide which file types to associate.</p></section>
+<section id="speed"><div class="tag">Measured on Windows</div><h2>How does it compare?</h2>
+<p>On our test laptop, Windows detected OpenVideo’s window sooner. OpenVideo used less memory while Media Player used less main-process CPU time. Startup measures a warm launch to the window handle. First-frame time and initial setup are excluded.</p>
+<img class="chart" src="benchmarks.svg" alt="OpenVideo versus Media Player. Window startup 56.5 versus 452.5 milliseconds, memory 155.7 versus 246.1 MiB, CPU 81.7 versus 15.43 milliseconds per second.">
+<a href="https://github.com/dfcgaming/openvideo/tree/main/benchmarks">See the test builds, methods and raw data →</a></section>
+</main><footer><span>OpenVideo · GPL-3.0-only</span><a href="https://github.com/dfcgaming/openvideo/issues">Report a playback issue</a><a href="https://github.com/dfcgaming/openvideo/blob/main/README.md">Build from source</a></footer>
+</body></html>

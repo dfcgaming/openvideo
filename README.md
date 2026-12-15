@@ -1,10 +1,22 @@
-<p align="center"><img src="assets/logo.png" width="88" height="88" alt="OpenVideo logo"></p>
+![OpenVideo for Windows](docs/banner.svg)
 
 # OpenVideo — a native Windows video player in Rust
 
-OpenVideo plays local video files in a native Win32 window. Drop in an MP4, MKV or WebM, choose an audio or subtitle track, and switch to an always-on-top mini player while you work. [libmpv](https://github.com/mpv-player/mpv) handles decoding and rendering, with hardware decoding enabled automatically when supported.
+[**Download the Windows x64 installer**](https://github.com/dfcgaming/openvideo/releases/download/v0.2.0/OpenVideo-0.2.0-x64-Setup.exe) · [Portable ZIP](https://github.com/dfcgaming/openvideo/releases/download/v0.2.0/OpenVideo-0.2.0-x64.zip) · [Website](https://dfcgaming.github.io/openvideo/) · [Release notes and checksums](https://github.com/dfcgaming/openvideo/releases/tag/v0.2.0)
 
-[Build on Windows](#build-on-windows) · [Keyboard shortcuts](#keyboard-shortcuts) · [Windows Media Player benchmark](benchmarks/README.md)
+Play MP4, MKV, WebM and other local videos in a native Win32 window. OpenVideo uses [libmpv](https://github.com/mpv-player/mpv) for GPU decoding and rendering. Choose Direct3D 11 or Vulkan, adjust subtitle timing and switch to an always-on-top mini player with one key.
+
+[Controls](#keyboard-shortcuts) · [Build on Windows](#build-on-windows) · [Benchmarks](benchmarks/README.md) · [Roadmap](#roadmap)
+
+## Install on Windows 11 x64
+
+1. Run the per-user installer, or extract the portable ZIP and open **openvideo.exe**. Both builds are unsigned.
+2. Connect to the internet on first launch. OpenVideo downloads a [pinned 31 MB libmpv archive](https://github.com/shinchiro/mpv-winbuild-cmake/releases/tag/20261210) from GitHub, checks its SHA-256 digest and caches the playback engine in `%LOCALAPPDATA%\OpenVideo`. Later launches work offline. The ZIP also uses this per-user cache.
+3. Choose whether to use OpenVideo as your default video viewer. **Yes** opens Windows Default apps for confirmation. **No** dismisses the prompt permanently for that account. To reconsider, choose **Settings → Use as default video viewer**. Windows may require separate choices for each extension.
+
+**WinGet** · The package ID is `dfcgaming.OpenVideo`. Until the community catalog lists it, use the direct downloads above. Once listed, install with `winget install --id dfcgaming.OpenVideo --exact`.
+
+![OpenVideo home screen with Settings and quick access](docs/home.png)
 
 ## Playback controls
 
@@ -27,7 +39,9 @@ Press **H** or choose **Playback settings → GPU settings**. The first line sho
 | Automatic GPU | Let libmpv select a supported hardware decoder, with software fallback. |
 | D3D11 zero-copy | Request direct use of Direct3D 11 decoder textures. Best paired with Direct3D 11 rendering. Switch back to automatic if the picture breaks up. |
 | CPU decoding | Decode in software while keeping GPU presentation. Useful for troubleshooting. |
-| Renderer | For the next launch, choose Automatic, Prefer Direct3D 11 or Prefer Vulkan. |
+| Renderer | For the next launch, choose Automatic, Prefer Direct3D 11, Prefer Vulkan or Classic GPU. |
+
+Classic GPU uses the older mpv GPU renderer with Direct3D 11 preferred. It can reduce CPU work on some systems. Leave Automatic selected for the modern rendering path, especially for HDR. Both retain normal presentation synchronization.
 
 Decoder selection applies to this session. Renderer preference is saved in %LOCALAPPDATA%\OpenVideo\renderer.txt. Reopen the app to apply it. Vulkan requires a compatible graphics driver. The renderer preference lists the alternate API second. A Vulkan renderer can use a separate hardware decoder such as NVIDIA NVDEC.
 
@@ -47,7 +61,7 @@ cargo test --release
 ./OpenVideo/openvideo.exe
 ```
 
-The build downloads a [pinned libmpv development archive](https://github.com/shinchiro/mpv-winbuild-cmake/releases/tag/20261210), verifies its SHA-256 on download and packages the program in the OpenVideo folder. Keep openvideo.exe and libmpv-2.dll together. The repository contains source and build scripts. Review the [mpv licensing terms](https://github.com/mpv-player/mpv/blob/master/Copyright) and bundled dependency licenses before redistributing binaries.
+The build packages openvideo.exe in the OpenVideo folder. Building the installer also requires NSIS 3. Run **./packaging/release.ps1** with the path to makensis.exe. For offline use you can place the x64 libmpv-2.dll from the pinned build beside openvideo.exe before first launch.
 
 To open multiple files from PowerShell, pass their paths in playback order.
 
@@ -55,7 +69,7 @@ To open multiple files from PowerShell, pass their paths in playback order.
 ./OpenVideo/openvideo.exe "D:\Videos\Part 1.mkv" "D:\Videos\Part 2.mp4"
 ```
 
-To use OpenVideo by default, put the folder in a permanent location. In File Explorer, right-click a video and choose **Open with → Choose another app**. Select openvideo.exe and choose **Always**. Repeat for each video extension you want to associate.
+![Playback timeline and controls in motion](docs/timeline.gif)
 
 ## Keyboard shortcuts
 
@@ -77,6 +91,10 @@ To use OpenVideo by default, put the folder in a permanent location. In File Exp
 
 ## Performance
 
+![Comparison of warm startup, working set and CPU time](docs/benchmarks.svg)
+
+These measurements are from earlier 0.1.0 builds on one machine. They exclude the first-run runtime download and default-app prompt.
+
 **Startup time** · In six warm launches per app with the same local MP4, Windows reported the main window after a median **56.5 ms for OpenVideo** and **452.5 ms for Windows Media Player**. The first video frame can appear later. [Startup benchmark and raw timings](benchmarks/README.md#startup-time)
 
 OpenVideo requests playback position asynchronously. It redraws the timeline only when the displayed second or slider pixel changes during steady playback. Pausing stops regular updates. The player reuses fonts and skips position requests while minimized or when fullscreen controls are hidden.
@@ -91,3 +109,18 @@ In three local 1080p playback runs, OpenVideo used a smaller median working set 
 The playback measurements cover each main process only. GPU work, helper processes and playback quality are outside this comparison.
 
 See [benchmark methodology and raw measurements](benchmarks/README.md) to reproduce the comparison. If you report a playback problem, include the Windows build, container, codecs and hardware decoding mode from **Media information**. Omit private paths and filenames.
+
+## Roadmap
+
+- Timeline previews and optional resume positions
+- More keyboard customization and accessibility testing
+- Broader HDR and AV1 hardware coverage
+- Further CPU profiling across laptops and desktops
+
+## Contributing
+
+Run the release tests before submitting a patch. For changes to rendering or performance, include your Windows version, GPU, a reproducible test case and measurements. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+OpenVideo is licensed under [GPL-3.0-only](LICENSE). See [third-party notices](THIRD-PARTY.txt) for dependencies and the separately downloaded playback engine.

@@ -55,6 +55,11 @@ pub unsafe fn choose(h: HWND) {
             (64, "Automatic".into(), saved == Renderer::Auto),
             (65, "Prefer Direct3D 11".into(), saved == Renderer::D3d),
             (66, "Prefer Vulkan".into(), saved == Renderer::Vulkan),
+            (
+                69,
+                "Classic GPU · Direct3D 11".into(),
+                saved == Renderer::Classic,
+            ),
         ],
     )
 }
@@ -86,11 +91,13 @@ pub enum Renderer {
     Auto,
     D3d,
     Vulkan,
+    Classic,
 }
 impl Renderer {
     fn parse(value: &str) -> Self {
         match value.trim() {
             "vulkan" => Self::Vulkan,
+            "classic" => Self::Classic,
             "d3d11" => Self::D3d,
             _ => Self::Auto,
         }
@@ -113,10 +120,16 @@ impl Renderer {
             .map(|v| Self::parse(&v))
             .unwrap_or_else(|_| Self::saved())
     }
+    pub fn output(self) -> &'static str {
+        match self {
+            Self::Classic => "gpu,gpu-next",
+            _ => "gpu-next,gpu",
+        }
+    }
     pub fn api(self) -> &'static str {
         match self {
             Self::Auto => "auto",
-            Self::D3d => "d3d11,vulkan",
+            Self::D3d | Self::Classic => "d3d11,vulkan",
             Self::Vulkan => "vulkan,d3d11",
         }
     }
@@ -129,6 +142,7 @@ impl Renderer {
                 Self::Auto => "auto",
                 Self::D3d => "d3d11",
                 Self::Vulkan => "vulkan",
+                Self::Classic => "classic",
             },
         )
     }
@@ -137,6 +151,7 @@ pub unsafe fn save_renderer(h: HWND, id: u32) {
     let renderer = match id {
         64 => Renderer::Auto,
         65 => Renderer::D3d,
+        69 => Renderer::Classic,
         _ => Renderer::Vulkan,
     };
     let msg = if renderer.save().is_ok() {
@@ -149,6 +164,7 @@ pub unsafe fn save_renderer(h: HWND, id: u32) {
 
 #[test]
 fn renderer_fallback() {
+    assert_eq!(Renderer::parse("classic").output(), "gpu,gpu-next");
     assert_eq!(Renderer::parse("vulkan\n").api(), "vulkan,d3d11");
     assert_eq!(Renderer::parse("unknown"), Renderer::Auto);
     assert_eq!(Renderer::parse("d3d11").api(), "d3d11,vulkan");
@@ -156,6 +172,7 @@ fn renderer_fallback() {
 
 #[test]
 fn decoder_selection_reaches_mpv() {
+    runtime::init().unwrap();
     unsafe {
         let m = mpv_create();
         assert!(!m.is_null());

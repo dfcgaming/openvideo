@@ -123,6 +123,7 @@ pub unsafe fn main_menu(h: HWND) {
     popup(
         h,
         vec![
+            (67, "Settings".into(), false),
             (0, "Media".into(), false),
             (1, "Open file…\tCtrl+O".into(), false),
             (11, "Add to queue…".into(), false),

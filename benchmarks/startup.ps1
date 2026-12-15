@@ -8,7 +8,11 @@ function Measure-Startup($name,$round){
     if(Get-Process -Name 'Microsoft.Media.Player','openvideo' -ErrorAction SilentlyContinue){throw 'Close both players before benchmarking'}
     $watch=[Diagnostics.Stopwatch]::StartNew()
     if($name -eq 'OpenVideo'){
-        $p=[Diagnostics.Process]::Start($exe,('"'+$clip+'"'))
+        $start=[Diagnostics.ProcessStartInfo]::new($exe)
+        $start.UseShellExecute=$false
+        $start.ArgumentList.Add($clip)
+        $start.Environment['OPENVIDEO_BENCHMARK']='1'
+        $p=[Diagnostics.Process]::Start($start)
     }else{
         $p=Get-Process -Id ([MediaActivation]::Open($clip))
     }
