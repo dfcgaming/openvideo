@@ -167,6 +167,7 @@ pub unsafe fn settings(h: HWND) {
                 false,
             ),
             (0, "Picture".into(), false),
+            (39, format!("GPU settings\t{}", gpu::active()), false),
             (35, format!("Brightness\t{:+.0}", num("brightness")), false),
             (36, format!("Contrast\t{:+.0}", num("contrast")), false),
             (37, format!("Saturation\t{:+.0}", num("saturation")), false),

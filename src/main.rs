@@ -355,6 +355,7 @@ fn repeat_mode() -> u8 {
         0
     }
 }
+mod gpu;
 mod home;
 mod menu;
 use menu::popup;
@@ -552,6 +553,11 @@ unsafe fn action(h: HWND, id: u32) {
         8 => cmd(&["cycle", "mute"]),
         9 => menu::main_menu(h),
         31 => menu::settings(h),
+        39 => gpu::choose(h),
+        61 => gpu::Decode::Auto.select(),
+        62 => gpu::Decode::Direct.select(),
+        63 => gpu::Decode::Cpu.select(),
+        64..=66 => gpu::save_renderer(h, id),
         32..=38 | 100..=219 => menu::adjust(h, id),
         10 => fullscreen(h),
         11 => browse(h, true, false),
@@ -606,7 +612,14 @@ unsafe fn action(h: HWND, id: u32) {
                 "width",
                 "height",
                 "container-fps",
+                "gpu-api",
                 "hwdec-current",
+                "hwdec-interop",
+                "current-vo",
+                "video-params/pixelformat",
+                "d3d11va-zero-copy",
+                "frame-drop-count",
+                "decoder-frame-drop-count",
                 "audio-codec",
                 "audio-params/samplerate",
             ]
@@ -814,6 +827,10 @@ unsafe extern "system" fn window(h: HWND, msg: u32, wp: usize, lp: isize) -> isi
         }
         WM_PAINT if !s.m.is_null() => paint(h),
         WM_ERASEBKGND => return 1,
+        WM_TIMER if wp == 2 => {
+            KillTimer(h, 2);
+            PostQuitMessage(0);
+        }
         WM_TIMER => tick(h, true),
         MPV_WAKE => tick(h, false),
         WM_MOUSEMOVE => {
@@ -889,6 +906,7 @@ unsafe extern "system" fn window(h: HWND, msg: u32, wp: usize, lp: isize) -> isi
                     32 | 179 => 5,
                     73 => 20,
                     71 => 31,
+                    72 => 39,
                     81 => 21,
                     190 => 23,
                     188 => 24,
@@ -989,16 +1007,19 @@ fn main() {
             return;
         }
         for (k, v) in [
+            ("gpu-api", gpu::Renderer::startup().api()),
             ("wid", &*(video as usize).to_string()),
             ("keep-open", "yes"),
             ("idle", "yes"),
             ("force-window", "yes"),
-            ("hwdec", "auto-safe"),
             ("volume-max", "100"),
             ("input-default-bindings", "no"),
             ("osc", "no"),
             ("audio-display", "no"),
-        ] {
+        ]
+        .into_iter()
+        .chain(gpu::Decode::from_env().options())
+        {
             if mpv_set_option_string(m, c(k).as_ptr(), c(v).as_ptr()) < 0 {
                 MessageBoxW(h, w(k).as_ptr(), name.as_ptr(), MB_ICONERROR);
                 return;
@@ -1037,11 +1058,22 @@ fn main() {
         }
         layout(h);
         ShowWindow(h, SW_SHOW);
+        // Keep timed benchmark windows independent of foreground focus.
+        if std::env::var_os("OPENVIDEO_STATS").is_some() {
+            if let Some(secs) = std::env::var("OPENVIDEO_BENCH_SECONDS")
+                .ok()
+                .and_then(|v| v.parse::<u32>().ok())
+                .filter(|v| (1..=30).contains(v))
+            {
+                SetTimer(h, 2, (secs + 6) * 1000, None);
+            }
+        }
         let mut msg = std::mem::zeroed::<MSG>();
         while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
+        gpu::write_stats();
         mpv_terminate_destroy(m);
         DestroyWindow(h);
         FONTS.with(|fonts| {

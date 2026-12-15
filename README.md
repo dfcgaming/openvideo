@@ -16,6 +16,23 @@ OpenVideo plays local video files in a native Win32 window. Drop in an MP4, MKV 
 
 Other supported containers include MOV, AVI, WMV, MPEG-TS and M4V. Codec, driver and subtitle format support varies. The queue and adjustments last for the current session. OpenVideo has no library index, casting or protected media playback.
 
+## GPU acceleration and Vulkan
+
+In a local 1080p H.264 test, automatic GPU decoding used 67% less median main-process CPU time than software decoding. All 12 runs reported zero dropped frames. [See the GPU benchmark](benchmarks/README.md#gpu-modes).
+
+Press **H** or choose **Playback settings → GPU settings**. The first line shows the active decoder. The two groups control different stages of playback.
+
+| Choice | What it does |
+| --- | --- |
+| Automatic GPU | Let libmpv select a supported hardware decoder, with software fallback. |
+| D3D11 zero-copy | Request direct use of Direct3D 11 decoder textures. Best paired with Direct3D 11 rendering. Switch back to automatic if the picture breaks up. |
+| CPU decoding | Decode in software while keeping GPU presentation. Useful for troubleshooting. |
+| Renderer | For the next launch, choose Automatic, Prefer Direct3D 11 or Prefer Vulkan. |
+
+Decoder selection applies to this session. Renderer preference is saved in %LOCALAPPDATA%\OpenVideo\renderer.txt. Reopen the app to apply it. Vulkan requires a compatible graphics driver. The renderer preference lists the alternate API second. A Vulkan renderer can use a separate hardware decoder such as NVIDIA NVDEC.
+
+**Media information** shows the requested GPU API list, actual decoder (hwdec-current), interop path, pixel format and dropped frames. The API list is a preference, not proof of which driver initialized. [Compare the GPU modes](benchmarks/README.md#gpu-modes).
+
 ## Build on Windows
 
 Use Windows x64, PowerShell 7, Git, [rustup](https://rustup.rs/) and Windows tar with 7z support. The build targets the Rust GNU toolchain. A separate MinGW installation may be needed on older toolchains.
@@ -52,6 +69,7 @@ To use OpenVideo by default, put the folder in a permanent location. In File Exp
 | F or F11 / Esc | Toggle fullscreen / leave fullscreen |
 | I | Toggle mini player |
 | G | Open playback settings |
+| H | GPU settings |
 | Q | Show queue |
 | P / N | Previous / next file |
 | S / A | Cycle subtitles / audio tracks |

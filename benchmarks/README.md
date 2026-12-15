@@ -32,3 +32,26 @@ cargo test --release -- --include-ignored
 ```
 
 The [script](playback.ps1) writes target/OpenVideo-Benchmark.mp4 and target/playback.csv. These files are local and regenerated on each run. The playback event test uses this clip with null audio and video outputs to verify that duration, position and pause reach the Rust event handler.
+
+## GPU modes
+
+Run the following from the repository root in PowerShell 7 after generating the clip with playback.ps1. The script runs only OpenVideo. It overrides renderer and decoder settings in each test process without changing your saved preferences.
+
+```powershell
+./benchmarks/gpu.ps1 -Rounds 3 -Seconds 4
+```
+
+This separate comparison uses the same 1080p H.264 file and machine as the Windows Media Player test. The script rotates the starting mode each round, waits four seconds after starting each process and measures four seconds of playback. The timed player exits about two seconds after sampling ends. Decoder, texture and drop counters come from libmpv at exit. The script also checks that playback advanced. The [raw results](gpu-results.csv) list all runs. CPU and memory figures are medians across the three runs for each mode.
+
+| Renderer preference | Decoder | CPU ms/s | Working set MiB |
+| --- | --- | ---: | ---: |
+| Automatic | D3D11VA | 61.57 | 160.4 |
+| Direct3D 11 | D3D11VA with zero-copy enabled | 57.57 | 164.8 |
+| Vulkan | NVIDIA NVDEC | 100.39 | 514.3 |
+| Direct3D 11 | Software | 188.49 | 235.7 |
+
+All 12 runs reported zero decoder and renderer drops. Automatic GPU decoding used about 67% less median main-process CPU time than software decoding. Zero-copy had the lowest median CPU time, but the difference from automatic was small relative to run-to-run variation. Automatic remains the default.
+
+The renderer column describes the requested preference. A separate diagnostic run confirmed that Vulkan initialized the winvk context on the RTX 4060 Laptop GPU and used NVDEC. Automatic decoding used D3D11VA on this machine. A zero-copy request enables the libmpv option and does not measure individual memory transfers. The CPU row still uses GPU presentation.
+
+These short runs exclude GPU utilization, dedicated video memory and power draw. CPU time varied between runs. Compare modes within this table only. The Windows Media Player comparison above used a different build and sampling window.
