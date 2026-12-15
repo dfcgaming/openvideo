@@ -86,6 +86,8 @@ pub fn write_stats() {
                 "video-params/pixelformat",
                 "frame-drop-count",
                 "decoder-frame-drop-count",
+                "volume",
+                "mute",
                 "time-pos",
             ] {
                 let _ = writeln!(f, "{key}={}", prop(key));

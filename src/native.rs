@@ -167,7 +167,7 @@ impl Host {
             Ok(())
         }))?;
         let source = MediaSource::CreateFromUri(&Uri::CreateUri(&HSTRING::from(url))?)?;
-        player.SetVolume((num("volume") / 100.).clamp(0., 1.))?;
+        player.SetVolume(state().volume as f64 / 100.)?;
         player.SetIsMuted(state().muted)?;
         player.SetSource(&source)?;
         player.Play()?;
@@ -183,6 +183,7 @@ impl Host {
 pub fn try_open(path: &str) -> bool {
     if state().window.is_null()
         || !enabled()
+        || state().volume > 100
         || state().shuffle
         || repeat_mode() != 0
         || !has_extension(path, &["mp4", "m4v"])
@@ -381,6 +382,12 @@ pub unsafe fn event(h: HWND, token: usize, kind: isize) {
     motion::refresh_timer(h);
     InvalidateRect(h, null(), 0);
 }
+pub fn set_volume(level: i32, muted: bool) {
+    let _ = with(|c| {
+        c.player.SetVolume(level as f64 / 100.)?;
+        c.player.SetIsMuted(muted)
+    });
+}
 pub unsafe fn handle(h: HWND, id: u32) -> bool {
     let s = state();
     match id {
@@ -399,23 +406,6 @@ pub unsafe fn handle(h: HWND, id: u32) -> bool {
                     c.player.Pause()
                 }
             });
-        }
-        8 | 15 | 16 | 50..=60 => {
-            let vol = match id {
-                15 => num("volume") + 5.,
-                16 => num("volume") - 5.,
-                8 => num("volume"),
-                _ => ((id - 50) * 10) as f64,
-            }
-            .clamp(0., 100.);
-            let muted = id == 8 && !s.muted;
-            let _ = with(|c| {
-                c.player.SetIsMuted(muted)?;
-                c.player.SetVolume(vol / 100.)
-            });
-            update(|s| s.muted = muted);
-            cmd(&["set", "volume", &vol.to_string()]);
-            cmd(&["set", "mute", if muted { "yes" } else { "no" }]);
         }
         40..=49 => {
             let rate = SPEEDS[id as usize - 40];
@@ -465,11 +455,12 @@ pub fn write_stats(f: &mut std::fs::File) {
     let _ = with(|c| {
         let _ = writeln!(
             f,
-            "current-vo=Windows.Media.Playback\ntime-pos={}\nwidth={}\nheight={}\nplaying={}\nvolume={}",
+            "current-vo=Windows.Media.Playback\ntime-pos={}\nwidth={}\nheight={}\nplaying={}\nmute={}\nvolume={}",
             c.session.Position()?.Duration as f64 / TICKS,
             c.session.NaturalVideoWidth()?,
             c.session.NaturalVideoHeight()?,
             c.session.PlaybackState()? == MediaPlaybackState::Playing,
+            c.player.IsMuted()?,
             c.player.Volume()?
         );
         Ok(())

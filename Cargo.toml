@@ -1,6 +1,6 @@
 [package]
 name = "openvideo"
-version = "0.3.0"
+version = "0.3.1"
 license = "GPL-3.0-only"
 repository = "https://github.com/dfcgaming/openvideo"
 description = "Native Windows video player with GPU decoding and Vulkan rendering"

@@ -2,13 +2,15 @@
 
 # OpenVideo — a native Windows video player in Rust
 
-[**Download the Windows x64 installer**](https://github.com/dfcgaming/openvideo/releases/download/v0.3.0/OpenVideo-0.3.0-x64-Setup.exe) · [Portable ZIP](https://github.com/dfcgaming/openvideo/releases/download/v0.3.0/OpenVideo-0.3.0-x64.zip) · [Website](https://dfcgaming.github.io/openvideo/) · [Release notes and checksums](https://github.com/dfcgaming/openvideo/releases/tag/v0.3.0)
+[**Download the Windows x64 installer**](https://github.com/dfcgaming/openvideo/releases/download/v0.3.1/OpenVideo-0.3.1-x64-Setup.exe) · [Portable ZIP](https://github.com/dfcgaming/openvideo/releases/download/v0.3.1/OpenVideo-0.3.1-x64.zip) · [Website](https://dfcgaming.github.io/openvideo/) · [Release notes and checksums](https://github.com/dfcgaming/openvideo/releases/tag/v0.3.1)
 
 Play MP4, MKV, WebM and other local videos in a native Win32 window. OpenVideo uses [libmpv](https://github.com/mpv-player/mpv) for GPU decoding and rendering. Choose Direct3D 11 or Vulkan, adjust subtitle timing and switch to an always-on-top mini player with one key.
 
 [Controls](#keyboard-shortcuts) · [Build on Windows](#build-on-windows) · [Benchmarks](benchmarks/README.md) · [Roadmap](#roadmap)
 
-**New in v0.3.0** · For lower CPU use on local MP4 and M4V files, enable **Settings → Windows playback (MP4)** and reopen the video. The title ends in “OpenVideo · Windows” when active. Queues, matching subtitle files and advanced controls use libmpv. See the [playback comparison](benchmarks/README.md#experimental-windows-playback).
+**New in v0.3.1** · Click the speaker to open a compact vertical volume slider. Drag up or down to adjust the level while keeping the playback controls visible.
+
+For lower CPU use on local MP4 and M4V files, enable **Settings → Windows playback (MP4)** and reopen the video. The title ends in “OpenVideo · Windows” when active. Queues, matching subtitle files and advanced controls use libmpv. See the [playback comparison](benchmarks/README.md#experimental-windows-playback).
 
 ## Install on Windows 11 x64
 
@@ -75,12 +77,15 @@ To open multiple files from PowerShell, pass their paths in playback order.
 
 ## Keyboard shortcuts
 
+Volume starts at 100%. For quiet recordings, drag past the 100% marker to boost up to 125% with libmpv. Boost may distort loud passages. Windows playback stops at 100%. Opening a file while boosted keeps libmpv active.
+
 | Key | Action |
 | --- | --- |
 | Ctrl+O | Open files |
 | Space | Play or pause |
 | ← / → | Back 10 seconds / forward 30 seconds |
-| ↑ / ↓ or mouse wheel | Adjust volume |
+| Speaker button | Drag up or down in the compact popup. Click the speaker again to mute, or click outside or press Esc to close. |
+| ↑ / ↓ or mouse wheel | Adjust volume by 5% |
 | M | Mute |
 | F or F11 / Esc | Toggle fullscreen / leave fullscreen |
 | I | Toggle mini player |

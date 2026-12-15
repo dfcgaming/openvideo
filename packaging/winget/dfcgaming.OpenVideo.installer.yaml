@@ -1,14 +1,14 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
 PackageIdentifier: dfcgaming.OpenVideo
-PackageVersion: 0.3.0
+PackageVersion: 0.3.1
 InstallerType: nullsoft
 Scope: user
 MinimumOSVersion: 10.0.22000.0
 UpgradeBehavior: install
 Installers:
 - Architecture: x64
-  InstallerUrl: https://github.com/dfcgaming/openvideo/releases/download/v0.3.0/OpenVideo-0.3.0-x64-Setup.exe
-  InstallerSha256: 751A30C19FB1259FD7733A75F46C6114E7AEDF18E42187647C01C71383D10122
+  InstallerUrl: https://github.com/dfcgaming/openvideo/releases/download/v0.3.1/OpenVideo-0.3.1-x64-Setup.exe
+  InstallerSha256: 9713CBA41B17E931BCB09AE0B8357381A88BD37CFBD8083A20056667C5C541E4
   AppsAndFeaturesEntries:
   - DisplayName: OpenVideo
     Publisher: dfcgaming

@@ -21,6 +21,7 @@ mod motion;
 mod native;
 mod runtime;
 mod settings;
+mod volume;
 use menu::popup;
 use runtime::*;
 
@@ -53,6 +54,8 @@ struct Player {
     active: bool,
     paused: bool,
     muted: bool,
+    volume: i32,
+    volume_popup: HWND,
     eof: bool,
     waiting: bool,
     motion: motion::Motion,
@@ -325,6 +328,7 @@ unsafe fn text_at(
 thread_local! {
     static FONTS: std::cell::RefCell<std::collections::HashMap<(i32, bool), HFONT>> = Default::default();
 }
+const MUTED: u32 = 0x646464;
 const INK: u32 = 0x242424;
 const BLUE: u32 = 0xb76700;
 const MPV_WAKE: u32 = WM_APP + 1;
@@ -432,6 +436,64 @@ const SPEEDS: [&str; 10] = [
     "0.25", "0.5", "0.75", "1", "1.25", "1.5", "1.75", "2", "3", "4",
 ];
 
+const MAX_VOLUME: i32 = 125;
+fn volume_limit(native: bool) -> i32 {
+    if native {
+        100
+    } else {
+        MAX_VOLUME
+    }
+}
+fn speaker(s: Player) -> &'static str {
+    if s.muted || s.volume == 0 {
+        "\u{e000}\u{e74f}"
+    } else {
+        "\u{e000}\u{e767}"
+    }
+}
+
+unsafe fn slider(d: HDC, left: i32, y: i32, width: i32, pos: i32, color: u32) {
+    fill(d, left, y - 2, width, 4, 0xd4d4d4);
+    fill(d, left, y - 2, pos, 4, color);
+    draw_knob(d, left + pos, y, color);
+}
+unsafe fn draw_knob(d: HDC, x: i32, y: i32, color: u32) {
+    let knob = CreateSolidBrush(color);
+    let old = SelectObject(d, knob);
+    let pen = SelectObject(d, GetStockObject(NULL_PEN));
+    Ellipse(d, x - 7, y - 7, x + 7, y + 7);
+    SelectObject(d, old);
+    SelectObject(d, pen);
+    DeleteObject(knob);
+}
+
+unsafe fn set_volume(h: HWND, level: i32, muted: bool) {
+    let s = state();
+    let level = level.clamp(0, volume_limit(s.native));
+    if s.volume == level && s.muted == muted {
+        return;
+    }
+    if s.native {
+        native::set_volume(level, muted);
+    }
+    if s.volume != level {
+        cmd(&["set", "volume", &level.to_string()]);
+    }
+    if s.muted != muted {
+        cmd(&["set", "mute", if muted { "yes" } else { "no" }]);
+    }
+    update(|s| {
+        s.volume = level;
+        s.muted = muted;
+    });
+    if !s.volume_popup.is_null() {
+        InvalidateRect(s.volume_popup, null(), 0);
+    }
+    if s.muted != muted || (level == 0) != (s.volume == 0) {
+        InvalidateRect(h, null(), 0);
+    }
+}
+
 unsafe fn paint(h: HWND) {
     let mut ps = std::mem::zeroed::<PAINTSTRUCT>();
     let out = BeginPaint(h, &mut ps);
@@ -472,15 +534,7 @@ unsafe fn paint(h: HWND) {
         label(d, &clock(t), 0, top + 22, 90, 14, INK);
         label(d, &clock(len), x - 90, top + 22, 90, 14, INK);
     }
-    fill(d, 90, top + 20, x - 180, 4, 0xd4d4d4);
-    fill(d, 90, top + 20, pos, 4, BLUE);
-    let knob = CreateSolidBrush(BLUE);
-    let old = SelectObject(d, knob);
-    let pen = SelectObject(d, GetStockObject(NULL_PEN));
-    Ellipse(d, pos + 83, top + 15, pos + 97, top + 29);
-    SelectObject(d, old);
-    SelectObject(d, pen);
-    DeleteObject(knob);
+    slider(d, 90, top + 22, x - 180, pos, BLUE);
     if !timeline_only {
         let paused = s.paused || idle || s.eof;
         let speed = format!("{}×", s.speed);
@@ -499,13 +553,7 @@ unsafe fn paint(h: HWND) {
             }
             6 => "+30",
             7 => "\u{e000}\u{e893}",
-            8 => {
-                if s.muted {
-                    "\u{e000}\u{e74f}"
-                } else {
-                    "\u{e000}\u{e767}"
-                }
-            }
+            8 => speaker(s),
             67 => "\u{e000}\u{e713}",
             9 => "•••",
             10 => {
@@ -626,7 +674,7 @@ unsafe fn action(h: HWND, id: u32) {
         }
         6 => cmd(&["seek", "30", "relative+exact"]),
         7 => cmd(&["playlist-next", "weak"]),
-        8 => cmd(&["cycle", "mute"]),
+        8 => set_volume(h, state().volume, !state().muted),
         67 => settings::menu(h),
         68 => settings::choose(h),
         9 => menu::main_menu(h),
@@ -642,10 +690,7 @@ unsafe fn action(h: HWND, id: u32) {
         12 => browse(h, false, true),
         13 => cmd(&["cycle", "sid"]),
         14 => cmd(&["cycle", "aid"]),
-        15 | 16 => {
-            cmd(&["set", "mute", "no"]);
-            cmd(&["add", "volume", if id == 15 { "5" } else { "-5" }])
-        }
+        15 | 16 => set_volume(h, state().volume + if id == 15 { 5 } else { -5 }, false),
         17 => {
             let r = repeat_mode();
             cmd(&["set", "loop-playlist", if r == 0 { "inf" } else { "no" }]);
@@ -664,18 +709,7 @@ unsafe fn action(h: HWND, id: u32) {
         20 => mini(h),
         21 => queue(h, num("playlist-pos") as usize / 30 * 30),
         29 => cmd(&["playlist-clear"]),
-        30 => {
-            let vol = num("volume").round() as u32;
-            let mut items = vec![(8, format!("Mute  ({vol}%)"), prop("mute") == "yes")];
-            for i in (0..=10).rev() {
-                items.push((50 + i, format!("{}%", i * 10), vol == i * 10))
-            }
-            popup(h, items)
-        }
-        50..=60 => {
-            cmd(&["set", "mute", "no"]);
-            cmd(&["set", "volume", &((id - 50) * 10).to_string()])
-        }
+        30 => volume::toggle(h),
         1000000.. => queue(h, (id - 1000000) as usize),
         22 => cmd(&["set", "sid", "no"]),
         23 => cmd(&["frame-step"]),
@@ -871,9 +905,9 @@ unsafe fn tick(h: HWND, timer: bool) {
             update(|s| s.pending = None)
         }
     }
-    if s.full && playing && !s.drag && timer {
+    if s.full && playing && !s.drag && s.volume_popup.is_null() && timer {
         update(|s| s.ticks = s.ticks.saturating_add(1))
-    } else if !playing || !s.full || s.drag {
+    } else if !playing || !s.full || s.drag || !s.volume_popup.is_null() {
         update(|s| s.ticks = 0)
     }
     let hidden = state().ticks > 22;
@@ -917,7 +951,9 @@ unsafe extern "system" fn window(h: HWND, msg: u32, wp: usize, lp: isize) -> isi
                 POINT { x: 700, y: 386 }
             };
         }
+        WM_MOVE | WM_KILLFOCUS => volume::close(),
         WM_SIZE => {
+            volume::close();
             layout(h);
             motion::refresh_timer(h);
             if !s.m.is_null() && wp != SIZE_MINIMIZED as usize {
@@ -982,6 +1018,18 @@ unsafe extern "system" fn window(h: HWND, msg: u32, wp: usize, lp: isize) -> isi
             action(h, 5);
             fullscreen(h)
         }
+        WM_LBUTTONDOWN if !s.volume_popup.is_null() => {
+            let (width, height) = size(h);
+            if y >= height - 62
+                && buttons(width)
+                    .iter()
+                    .any(|&(l, w, id)| id == 8 && x >= l && x < l + w)
+            {
+                action(h, 8);
+            } else {
+                volume::close();
+            }
+        }
         WM_LBUTTONDOWN => {
             let (width, height) = size(h);
             if IsWindowVisible(s.video) == 0 && y < height - 104 {
@@ -1006,7 +1054,10 @@ unsafe extern "system" fn window(h: HWND, msg: u32, wp: usize, lp: isize) -> isi
                 }
             }
         }
-        WM_RBUTTONUP => action(h, 9),
+        WM_RBUTTONUP => {
+            volume::close();
+            action(h, 9)
+        }
         WM_MOUSEWHEEL => action(h, if (wp >> 16) as i16 > 0 { 15 } else { 16 }),
         WM_KEYDOWN => {
             reveal_controls(h);
@@ -1030,6 +1081,7 @@ unsafe extern "system" fn window(h: HWND, msg: u32, wp: usize, lp: isize) -> isi
                     40 => 16,
                     77 => 8,
                     70 | 122 => 10,
+                    27 if !s.volume_popup.is_null() => 30,
                     27 if s.full => 10,
                     83 => 13,
                     65 => 14,
@@ -1088,6 +1140,7 @@ fn main() {
             ..std::mem::zeroed()
         };
         RegisterClassW(&class);
+        volume::register(instance);
         let h = CreateWindowExW(
             WS_EX_ACCEPTFILES,
             name.as_ptr(),
@@ -1141,7 +1194,8 @@ fn main() {
             ("keep-open", "yes"),
             ("idle", "yes"),
             ("force-window", "yes"),
-            ("volume-max", "100"),
+            ("volume-max", &MAX_VOLUME.to_string()),
+            ("volume", "100"),
             ("input-default-bindings", "no"),
             ("osc", "no"),
             ("load-scripts", "no"),
@@ -1169,6 +1223,7 @@ fn main() {
             m,
             video,
             window: h,
+            volume: 100,
             speed: 1.,
             ..std::mem::zeroed()
         });

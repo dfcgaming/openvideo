@@ -4,7 +4,7 @@ use windows_sys::Win32::UI::Controls::{DRAWITEMSTRUCT, MEASUREITEMSTRUCT};
 type Row = (u32, String, bool);
 thread_local! {static ROWS:RefCell<Vec<Row>>=const{RefCell::new(Vec::new())};}
 const BASE: u32 = 0xfafafa;
-const MUTED: u32 = 0x646464;
+
 pub unsafe fn popup(h: HWND, items: Vec<Row>) {
     let menu = CreatePopupMenu();
     let brush = CreateSolidBrush(BASE);
@@ -130,7 +130,7 @@ pub unsafe fn main_menu(h: HWND) {
             (31, "Playback settings\tG".into(), false),
             (2, format!("Speed\t{}×", num("speed")), false),
             (19, "Audio and subtitles".into(), false),
-            (30, format!("Volume\t{:.0}%", num("volume")), false),
+            (30, format!("Volume\t{}%", s.volume), false),
             (18, "Shuffle".into(), s.shuffle),
             (
                 17,
