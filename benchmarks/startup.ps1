@@ -1,7 +1,8 @@
-param([ValidateRange(1,30)][int]$Rounds=6)
+param([ValidateRange(1,30)][int]$Rounds=6,[string]$Executable)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
-$exe=(Resolve-Path "$root/OpenVideo/openvideo.exe").Path
+if(!$Executable){$Executable="$root/OpenVideo/openvideo.exe"}
+$exe=(Resolve-Path $Executable).Path
 $clip=(Resolve-Path "$root/target/OpenVideo-Benchmark.mp4").Path
 . "$PSScriptRoot/activation.ps1"
 function Measure-Startup($name,$round){

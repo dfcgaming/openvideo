@@ -1,5 +1,30 @@
 # OpenVideo vs Windows Media Player
 
+## OpenVideo 0.2.0 vs Media Player
+
+The following measurements cover the 0.2.0 release on the same laptop as the original comparison below. The playback test used the release executable with the pinned libmpv build. The startup test used the extracted public ZIP with the runtime already cached. Both measurements exclude the download and first-run question.
+
+| Median | OpenVideo Auto | OpenVideo Classic | Windows Media Player |
+| --- | ---: | ---: | ---: |
+| Main process CPU time per second | 82.18 ms | 74.27 ms | 12.80 ms |
+| Mean working set | 151.5 MiB | 152.8 MiB | 243.5 MiB |
+
+Classic GPU used about 10% less median CPU time than Auto in these runs. The difference is small relative to the spread of the results. Media Player used less main-process CPU time in every round. OpenVideo Auto used about 38% less working-set memory at the median. GPU work, external services and driver processes are excluded.
+
+[Raw playback measurements](playback-v0.2.0.csv) · [Raw startup measurements](startup-v0.2.0.csv)
+
+The playback test rotated the launch order of the three configurations across three rounds. Each run used the same generated 1080p H.264 MP4, a five-second warm-up and a six-second sample with memory readings every second. Classic prefers the original mpv GPU renderer with Direct3D 11. Auto prefers gpu-next. To reproduce, use the commands below from the project root after building and completing the first-run download.
+
+```powershell
+./benchmarks/playback.ps1 -CompareClassic -Seconds 6 -Rounds 3
+./benchmarks/startup.ps1 -Rounds 6
+```
+
+**Warm window startup** · OpenVideo 0.2.0 took a median 63 ms (55–70 ms), compared with 418 ms (376–537 ms) for Media Player. This used one discarded warm-up and six measured launches per player, alternating order. Timing ends at a nonzero main window handle. Neither the first visible frame nor a cold launch after reboot was measured. For a ZIP build, pass -Executable with the path to the extracted openvideo.exe to startup.ps1.
+
+## Earlier comparisons · 0.1.0
+
+
 These recorded comparisons use OpenVideo 0.1.0. Before repeating the tests on 0.2.0, complete the one-time playback engine download and close the app. The benchmark scripts suppress the default-app question.
 
 ## Startup time
